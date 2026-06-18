@@ -63,7 +63,7 @@ def get_historical_data(
             df = stock.history(period=period)
             
         if df.empty:
-            raise HTTPException(status_code=404, detail="No data found for the given parameters.")
+            return {"data": []}
 
         # Reset index to make Date a column and convert it to string format
         df.reset_index(inplace=True)
@@ -76,6 +76,8 @@ def get_historical_data(
         # Convert dataframe to dictionary
         data = df.to_dict(orient="records")
         return {"data": data}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -126,6 +128,8 @@ def download_data(
             }
             return StreamingResponse(response, headers=headers, media_type="text/csv")
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -155,6 +159,8 @@ def get_options_data(
             "calls": calls.to_dict(orient="records"),
             "puts": puts.to_dict(orient="records")
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -217,5 +223,7 @@ def download_options_data(
             }
             return StreamingResponse(response, headers=headers, media_type="text/csv")
             
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
