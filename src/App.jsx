@@ -61,6 +61,9 @@ function App() {
         if (quoteMatch) {
           targetTicker = decodeURIComponent(quoteMatch[1]).trim();
         }
+        if (url.pathname.includes('/options')) {
+          setActiveTab('options');
+        }
       } catch (e) {
         const quoteMatch = rawInput.match(/quote\/([^\/\?]+)/);
         if (quoteMatch) {
