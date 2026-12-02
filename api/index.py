@@ -7,7 +7,7 @@ import pandas as pd
 import io
 import os
 
-app = FastAPI(title="YummyFinance API")
+app = FastAPI(title="YuhuuFinance API")
 
 # Setup CORS just in case
 app.add_middleware(

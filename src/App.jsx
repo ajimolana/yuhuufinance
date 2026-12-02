@@ -185,7 +185,7 @@ function App() {
   return (
     <div className="app-container">
       <header className="app-header">
-        <h1 className="app-title">YummyFinance</h1>
+        <h1 className="app-title">YuhuuFinance</h1>
         <p className="app-subtitle">A dedicated Yahoo Finance data downloader and visualizer.</p>
       </header>
 

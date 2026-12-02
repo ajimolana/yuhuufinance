@@ -1,4 +1,4 @@
-# YummyFinance
+# YuhuuFinance
 
 A high-performance, professional-grade web application to search and download historical stock market data powered by Yahoo Finance (`yfinance`). 
 This project features a modern React frontend (built with Vite) and a robust FastAPI backend. It's fully configured for deployment on **Vercel**.
