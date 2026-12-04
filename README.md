@@ -1,9 +1,8 @@
 # YuhuuFinance
 
-A simple, beginner-friendly stock viewer and downloader powered by Yahoo Finance data (`yfinance`).
-Look up any stock, including Indonesian (IDX) ones, see its price chart and key numbers, and download its price history or options data as Excel or CSV.
+Download price history for any stock, IDX and global, to Excel or CSV, for any date range. You can also see its chart and key numbers, keep a watchlist, and compare stocks. Data from Yahoo Finance (`yfinance`).
 
-Built with React (Vite) and a FastAPI backend, ready to deploy on **Vercel**.
+**Live:** https://yuhuufinance.vercel.app
 
 ## Features
 
@@ -26,7 +25,7 @@ Built with React (Vite) and a FastAPI backend, ready to deploy on **Vercel**.
 ### Prerequisites
 
 - Node.js 20.19+ (Vite 8)
-- Python 3.10+
+- Python 3.12+ (numpy 2.5)
 
 ### Setup
 
@@ -51,6 +50,8 @@ Built with React (Vite) and a FastAPI backend, ready to deploy on **Vercel**.
    Open the address it prints (usually http://localhost:5173).
    The dev server proxies `/api` requests to the backend on port 8000.
 
+Or start both in one terminal with `npm run dev:all` (activate the virtual environment first, so `uvicorn` is found).
+
 Other scripts: `npm run build` for a production build, and `npm run lint` for ESLint.
 
 ## API
@@ -70,20 +71,21 @@ Other scripts: `npm run build` for a production build, and `npm run lint` for ES
 ```
 api/index.py          FastAPI backend (yfinance)
 src/App.jsx           routing, theme, loading
-src/components/       Home, SearchBox, SearchResults, StockView, PriceChart,
-                      HistoryTable, OptionsPanel, DownloadDialog, Logo,
-                      WatchlistPanel, MarketOverview, Compare, CompareChart
-src/lib/              API calls, formatting, periods, watchlist, scroll, logo paths
+src/components/       pages: Home, SearchResults, StockView, Compare
+                      parts: SearchBox, PriceChart, CompareChart, HistoryTable,
+                      OptionsPanel, DownloadDialog, WatchlistPanel, MarketOverview,
+                      Sparkline, TopProgress, DirIcon, Logo
+src/lib/              api, format, periods, watchlist, useQuotes, scroll, logoPaths
+src/index.css         all styles, light and dark theme tokens
 public/               app icons and manifest.webmanifest
 ```
 
-## Deploying to Vercel
+## Deployment
 
-`vercel.json` serves the React build as static files and runs `api/index.py` as a Python serverless function.
+The repository is connected to Vercel: every push to `main` deploys to https://yuhuufinance.vercel.app.
+`vercel.json` routes `/api/*` to `api/index.py`, which runs as a Python serverless function; everything else is the built React app.
 
-1. Push the code to GitHub.
-2. In the [Vercel dashboard](https://vercel.com/dashboard), choose **Add New > Project** and import the repository.
-3. Keep the default settings and click **Deploy**.
+To deploy a copy of your own: import the repository in the [Vercel dashboard](https://vercel.com/dashboard) (**Add New > Project**) and keep the default settings.
 
 ## Disclaimer
 

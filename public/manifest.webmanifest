@@ -1,7 +1,7 @@
 {
   "name": "YuhuuFinance",
   "short_name": "yuhuu",
-  "description": "Stock prices, charts and history from Yahoo Finance, with Excel and CSV downloads.",
+  "description": "Download price history for IDX and global stocks to Excel or CSV, for any date range.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

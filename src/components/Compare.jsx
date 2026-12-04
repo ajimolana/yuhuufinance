@@ -164,7 +164,7 @@ export default function Compare({ symbols, onChange, onOpen, theme }) {
           <span className="muted" style={{ fontSize: '0.85rem' }}>
             {symbols.length < 2
               ? 'Add another stock above to compare.'
-              : 'Each line starts at 0 % on the first day, so different prices and currencies compare fairly.'}
+              : 'Each line starts at 0% on the first day, so different prices and currencies compare fairly.'}
           </span>
         </div>
       </section>

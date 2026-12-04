@@ -47,6 +47,10 @@ def _history(ticker: str, period: str, start: str | None, end: str | None) -> pd
     return stock.history(period=period)
 
 
+# Shown to people as is, so plain words only: never the raw exception text.
+_PRICES_ERROR = "Couldn't load prices for {ticker}. Check the dates, or try again in a minute."
+
+
 def _file_response(df_by_sheet: dict, fmt: str, basename: str):
     """Stream one or more dataframes as .xlsx (one sheet each) or a single .csv."""
     if fmt.lower() == "excel":
@@ -131,7 +135,7 @@ def get_ticker_info(ticker: str):
         stock = yf.Ticker(ticker)
         info = stock.info or {}
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Could not reach Yahoo Finance: {e}")
+        raise HTTPException(status_code=502, detail="Couldn't reach Yahoo Finance. Try again in a minute.") from e
 
     price = info.get("currentPrice") or info.get("regularMarketPrice")
     name = info.get("shortName") or info.get("longName")
@@ -241,7 +245,7 @@ def get_historical_data(
     try:
         df = _history(ticker, period, start, end)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=502, detail=_PRICES_ERROR.format(ticker=ticker.upper())) from e
 
     if df.empty:
         return {"data": []}
@@ -268,7 +272,7 @@ def download_data(
     try:
         df = _history(ticker, period, start, end)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=502, detail=_PRICES_ERROR.format(ticker=ticker.upper())) from e
 
     if df.empty:
         raise HTTPException(status_code=404, detail="No data found for this stock and date range.")
@@ -286,7 +290,8 @@ def _option_chain(ticker: str, date: str):
     try:
         return yf.Ticker(ticker).option_chain(date)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        detail = f"Couldn't load {ticker.upper()} options for {date}. Pick another date or try again."
+        raise HTTPException(status_code=502, detail=detail) from e
 
 
 @app.get("/api/options_data")

@@ -8,7 +8,7 @@ function cssVar(name) {
 
 /**
  * One line per stock, each showing its % change since the start of the period, on one shared
- * axis (indexed to 0 %, so different prices and currencies compare fairly).
+ * axis (indexed to 0%, so different prices and currencies compare fairly).
  * series: [{ symbol, color (CSS var name), points: [{ time, value }] }]
  */
 export default function CompareChart({ series, theme, resetToken }) {

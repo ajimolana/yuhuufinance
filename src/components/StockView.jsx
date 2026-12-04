@@ -340,7 +340,7 @@ export default function StockView({
                 )}
               </div>
               <span className="muted chart-hint" style={{ fontSize: '0.8rem' }}>
-                Drag to move · drag the dates to zoom · tap a period to reset
+                Drag to move · drag the dates to zoom · click a period to reset
               </span>
             </div>
           </>
