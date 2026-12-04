@@ -1,5 +1,7 @@
 import io
 import math
+import os
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -10,6 +12,10 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import StreamingResponse
+
+# Helper modules sit next to this file; Vercel and `uvicorn api.index:app` both find them.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _search import search  # noqa: E402
 
 app = FastAPI(title="YuhuuFinance API")
 
@@ -64,8 +70,6 @@ async def cache_headers(request, call_next):
 
 XLSX_MEDIA = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 CHART_COLUMNS = ["Date", "Open", "High", "Low", "Close", "Volume"]
-SEARCH_TYPES = {"EQUITY", "ETF", "INDEX", "MUTUALFUND", "CURRENCY", "CRYPTOCURRENCY"}
-
 
 def _num(value):
     """Return a JSON-safe number, or None for missing/NaN values."""
@@ -107,66 +111,9 @@ def _file_response(df_by_sheet: dict, fmt: str, basename: str):
     return StreamingResponse(iter([df.to_csv(index=False)]), headers=headers, media_type="text/csv")
 
 
-# Everyday names Indonesians use that Yahoo's search does not know (it returns
-# nothing for "bca" or US stocks for "bri").
-IDX_ALIASES = {
-    "BCA": ("BBCA.JK", "Bank Central Asia Tbk"),
-    "BRI": ("BBRI.JK", "Bank Rakyat Indonesia (Persero) Tbk"),
-    "BNI": ("BBNI.JK", "Bank Negara Indonesia (Persero) Tbk"),
-    "MANDIRI": ("BMRI.JK", "Bank Mandiri (Persero) Tbk"),
-    "BSI": ("BRIS.JK", "Bank Syariah Indonesia Tbk"),
-    "TELKOM": ("TLKM.JK", "Telkom Indonesia (Persero) Tbk"),
-    "ASTRA": ("ASII.JK", "Astra International Tbk"),
-    "UNILEVER": ("UNVR.JK", "Unilever Indonesia Tbk"),
-    "INDOFOOD": ("INDF.JK", "Indofood Sukses Makmur Tbk"),
-    "GOTO": ("GOTO.JK", "GoTo Gojek Tokopedia Tbk"),
-    "GOJEK": ("GOTO.JK", "GoTo Gojek Tokopedia Tbk"),
-    "TOKOPEDIA": ("GOTO.JK", "GoTo Gojek Tokopedia Tbk"),
-    "ANTAM": ("ANTM.JK", "Aneka Tambang Tbk"),
-    "IHSG": ("^JKSE", "IDX Composite (IHSG)"),
-}
-
-
-def _rank(item: dict, q: str) -> int:
-    """Lower is better: IDX code match, exact symbol, other IDX, rest."""
-    sym = item["symbol"].upper()
-    is_idx = sym.endswith(".JK")
-    if is_idx and sym.split(".")[0] == q:
-        return 0
-    if sym == q:
-        return 1
-    return 2 if is_idx else 3
-
-
 @app.get("/api/search")
 def search_symbols(q: str = Query(..., min_length=1, max_length=60)):
-    query = q.strip().upper()
-    try:
-        quotes = yf.Search(q, max_results=10, news_count=0).quotes
-    except Exception:
-        quotes = []
-
-    items = [
-        {
-            "symbol": r.get("symbol"),
-            "name": r.get("shortname") or r.get("longname") or r.get("symbol"),
-            "exchange": r.get("exchDisp") or r.get("exchange") or "",
-            "type": r.get("quoteType"),
-        }
-        for r in quotes
-        if r.get("symbol") and r.get("quoteType") in SEARCH_TYPES
-    ]
-    items.sort(key=lambda it: _rank(it, query))
-
-    alias = IDX_ALIASES.get(query)
-    if alias:
-        symbol, name = alias
-        items = [it for it in items if it["symbol"] != symbol]
-        exchange = "Jakarta" if symbol.endswith(".JK") else "IDX"
-        quote_type = "INDEX" if symbol.startswith("^") else "EQUITY"
-        items.insert(0, {"symbol": symbol, "name": name, "exchange": exchange, "type": quote_type, "alias": True})
-
-    return {"results": items[:8]}
+    return {"results": search(q)}
 
 
 @app.get("/api/info/{ticker}")

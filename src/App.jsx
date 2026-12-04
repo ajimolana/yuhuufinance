@@ -64,12 +64,16 @@ function loadRecent() {
   }
 }
 
-/** A typed code like "AAPL" or "BBCA" (for BBCA.JK) that matches the top suggestion exactly. */
+/**
+ * The stock to open straight away on Enter: an everyday name the server is sure of
+ * ("bca", "bank bca" -> BBCA.JK), or a typed code that matches the top suggestion exactly.
+ */
 function exactMatch(text, results) {
   const t = text.trim().toUpperCase();
   const top = results[0];
-  if (!top || /\s/.test(t)) return null;
-  if (top.alias) return top.symbol; // e.g. "bca" -> BBCA.JK
+  if (!top) return null;
+  if (top.alias) return top.symbol;
+  if (/\s/.test(t)) return null;
   const sym = top.symbol.toUpperCase();
   return sym === t || sym.split('.')[0] === t ? top.symbol : null;
 }
