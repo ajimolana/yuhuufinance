@@ -22,6 +22,46 @@ app.add_middleware(
 # Price history JSON is large (a few MB for "max"); gzip shrinks it about 5x.
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+# Cache-Control for the Vercel CDN. Browsers always revalidate (max-age=0); the CDN keeps a copy
+# for s-maxage seconds and may serve it stale while it refetches. Errors are never cached.
+LIVE_CACHE = "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
+PAST_CACHE = "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800"
+CACHE_BY_PATH = {
+    "/api/search": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+    "/api/quotes": "public, max-age=0, s-maxage=60, stale-while-revalidate=120",
+}
+
+
+def _is_past(end: str | None) -> bool:
+    """True when a date range ends before yesterday (UTC), so its prices can no longer change."""
+    if not end:
+        return False
+    try:
+        end_day = pd.Timestamp(end).normalize()
+    except ValueError:
+        return False
+    return end_day < pd.Timestamp.now(tz="UTC").tz_localize(None).normalize() - pd.Timedelta(days=1)
+
+
+@app.middleware("http")
+async def cache_headers(request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if request.method != "GET" or not path.startswith("/api/"):
+        return response
+    if response.status_code >= 400:
+        response.headers["Cache-Control"] = "no-store"
+    elif path in CACHE_BY_PATH:
+        response.headers["Cache-Control"] = CACHE_BY_PATH[path]
+    elif path in ("/api/data", "/api/download"):
+        params = request.query_params
+        past = params.get("start") and _is_past(params.get("end"))
+        response.headers["Cache-Control"] = PAST_CACHE if past else LIVE_CACHE
+    else:
+        response.headers["Cache-Control"] = LIVE_CACHE
+    return response
+
+
 XLSX_MEDIA = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 CHART_COLUMNS = ["Date", "Open", "High", "Low", "Close", "Volume"]
 SEARCH_TYPES = {"EQUITY", "ETF", "INDEX", "MUTUALFUND", "CURRENCY", "CRYPTOCURRENCY"}

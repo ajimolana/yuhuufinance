@@ -17,7 +17,7 @@ Download price history for any stock, IDX and global, to Excel or CSV, for any d
 - **Downloads**: price history for any period or date range, and option chains (calls, puts or both), as Excel (`.xlsx`) or CSV.
 - **Light and dark mode**, and a layout that works from phones to wide screens.
 - **Install as an app**: on iPhone, Share → Add to Home Screen; on Android or desktop Chrome, Install app. It opens full screen with its own icon.
-- **Fast by design**: a stock opens with its price and two years of history (a few KB), and the full history loads in the background. Suggestions start loading when you hover them, API responses are gzipped, and Back returns to where you were on the page.
+- **Fast by design**: a stock opens with its price and two years of history (a few KB), and the full history loads in the background. Suggestions start loading when you hover them, API responses are gzipped and cached at Vercel's edge (a day for past date ranges, a minute for live prices), and Back returns to where you were on the page.
 - Shareable URLs: `?ticker=BBCA.JK`, `?ticker=AAPL&start=2026-01-01&end=2026-06-30`, `?ticker=AAPL&tab=options`, `?q=bank`, `?compare=BBCA.JK,BBRI.JK`.
 
 ## Local development
