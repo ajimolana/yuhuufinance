@@ -90,3 +90,7 @@ To deploy a copy of your own: import the repository in the [Vercel dashboard](ht
 ## Disclaimer
 
 Data comes from Yahoo Finance through the unofficial `yfinance` library and may be delayed. It is for information only, not investment advice.
+
+## License
+
+The code is under the [MIT License](LICENSE). The price data belongs to Yahoo Finance and its providers, not to this project; see the disclaimer above.
