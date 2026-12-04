@@ -1,5 +1,5 @@
 import { ChevronRight, SearchX } from 'lucide-react';
-import { typeLabel } from '../lib/api';
+import { prefetchStock, typeLabel } from '../lib/api';
 
 export default function SearchResults({ query, results, loading, onPick }) {
   return (
@@ -32,7 +32,11 @@ export default function SearchResults({ query, results, loading, onPick }) {
           <ul className="results-list">
             {results.map((r) => (
               <li key={r.symbol} className="result-item">
-                <button onClick={() => onPick(r.symbol)}>
+                <button
+                  onClick={() => onPick(r.symbol, { name: r.name })}
+                  onPointerEnter={() => prefetchStock(r.symbol)}
+                  onFocus={() => prefetchStock(r.symbol)}
+                >
                   <span className="result-symbol">{r.symbol}</span>
                   <span className="result-name">
                     {r.name}

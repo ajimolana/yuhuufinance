@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Search, X, CornerDownLeft } from 'lucide-react';
-import { searchSymbols, typeLabel } from '../lib/api';
+import { prefetchStock, searchSymbols, typeLabel } from '../lib/api';
 
 /**
  * Search field with as-you-type suggestions.
- * - Picking a suggestion calls onPick(symbol).
+ * - Picking a suggestion calls onPick(symbol, { name }).
+ * - Hovering or arrowing onto a suggestion starts loading it, so it often opens instantly.
  * - Pressing Enter without picking one calls onSubmit(text), which shows a results page.
  */
 export default function SearchBox({ onPick, onSubmit, large = false, autoFocus = false, placeholder }) {
@@ -41,6 +42,14 @@ export default function SearchBox({ onPick, onSubmit, large = false, autoFocus =
   }, [query, isLink]);
 
   const visible = query.length > 0 && !isLink ? results : [];
+
+  // Hover intent: if the highlight rests on a suggestion for a moment, fetch it ahead of the click.
+  const activeSymbol = visible[active]?.symbol;
+  useEffect(() => {
+    if (!activeSymbol) return undefined;
+    const t = setTimeout(() => prefetchStock(activeSymbol), 120);
+    return () => clearTimeout(t);
+  }, [activeSymbol]);
   // The extra last row is "See all results for …"
   const rowCount = visible.length + (query ? 1 : 0);
 
@@ -52,9 +61,9 @@ export default function SearchBox({ onPick, onSubmit, large = false, autoFocus =
     inputRef.current?.blur();
   };
 
-  const pick = (symbol) => {
+  const pick = (item) => {
     finish();
-    onPick(symbol);
+    onPick(item.symbol, { name: item.name });
   };
 
   const submit = () => {
@@ -73,7 +82,7 @@ export default function SearchBox({ onPick, onSubmit, large = false, autoFocus =
       setActive((i) => (rowCount ? (i <= 0 ? rowCount - 1 : i - 1) : -1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (active >= 0 && active < visible.length) pick(visible[active].symbol);
+      if (active >= 0 && active < visible.length) pick(visible[active]);
       else submit();
     } else if (e.key === 'Escape') {
       setOpen(false);
@@ -120,7 +129,7 @@ export default function SearchBox({ onPick, onSubmit, large = false, autoFocus =
           onBlur={() => setTimeout(() => setOpen(false), 120)}
           onKeyDown={onKeyDown}
         />
-        {loading && <span className="spinner" style={{ color: 'var(--text-3)' }} aria-hidden="true" />}
+        {loading && <span className="spinner spinner-late" style={{ color: 'var(--text-3)' }} aria-hidden="true" />}
         {text && (
           <button
             type="button"
@@ -149,7 +158,7 @@ export default function SearchBox({ onPick, onSubmit, large = false, autoFocus =
               className="suggestion"
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setActive(i)}
-              onClick={() => pick(r.symbol)}
+              onClick={() => pick(r)}
             >
               <span className="suggestion-symbol">{r.symbol}</span>
               <span className="suggestion-name">{r.name}</span>

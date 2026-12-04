@@ -47,7 +47,10 @@ export default function PriceChart({ rows, mode, showVolume, showSMA, theme, cur
         horzLine: { color: cssVar('--border-strong'), width: 1, style: 2 },
       },
       localization: { priceFormatter: (p) => formatPrice(p, currency) },
-      handleScale: { axisPressedMouseMove: false },
+      // The chart must never trap page scrolling: the mouse wheel and vertical swipes scroll the
+      // page. Zoom by pinching or dragging the date axis; drag sideways to move.
+      handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: { time: true, price: false } },
     });
 
     const priceFormat = { type: 'price', precision: decimals, minMove: 1 / 10 ** decimals };
@@ -115,8 +118,11 @@ export default function PriceChart({ rows, mode, showVolume, showSMA, theme, cur
       });
     });
 
+    // Keep showing the same dates when the box changes size (rotating a phone, resizing a window).
     const ro = new ResizeObserver(([entry]) => {
+      const visible = chart.timeScale().getVisibleLogicalRange();
       chart.applyOptions({ width: entry.contentRect.width, height: entry.contentRect.height });
+      if (visible) chart.timeScale().setVisibleLogicalRange(visible);
     });
     ro.observe(el);
 

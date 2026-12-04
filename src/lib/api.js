@@ -26,11 +26,15 @@ async function getJson(url) {
   return res.json();
 }
 
-async function cached(key, loader) {
+/** Memoise a request: callers share one in-flight promise; failures are not kept. */
+function cached(key, loader) {
   if (memoryCache.has(key)) return memoryCache.get(key);
-  const value = await loader();
-  memoryCache.set(key, value);
-  return value;
+  const promise = loader().catch((e) => {
+    memoryCache.delete(key);
+    throw e;
+  });
+  memoryCache.set(key, promise);
+  return promise;
 }
 
 export function clearCache(ticker) {
@@ -39,15 +43,30 @@ export function clearCache(ticker) {
   }
 }
 
+/**
+ * First stage of opening a stock: its info plus two years of prices (~13 KB gzipped, fast).
+ * That covers the default 1Y chart with its 50-day average; the rest follows with loadFullHistory.
+ */
 export function loadStock(ticker) {
   const t = encodeURIComponent(ticker);
   return cached(`stock:${ticker}`, async () => {
     const [info, history] = await Promise.all([
       getJson(`/api/info/${t}`),
-      getJson(`/api/data?ticker=${t}&period=max`),
+      getJson(`/api/data?ticker=${t}&period=2y`),
     ]);
     return { info, history: history.data ?? [] };
   });
+}
+
+/** Every daily price since listing (can be a few MB), for 5Y, Max and older custom dates. */
+export function loadFullHistory(ticker) {
+  const t = encodeURIComponent(ticker);
+  return cached(`full:${ticker}`, async () => (await getJson(`/api/data?ticker=${t}&period=max`)).data ?? []);
+}
+
+/** Warm the cache when someone is about to open a stock (hover, focus, arrow keys). */
+export function prefetchStock(ticker) {
+  loadStock(ticker.toUpperCase()).catch(() => {});
 }
 
 export function loadOptions(ticker, date) {
@@ -130,4 +149,23 @@ const TYPE_LABEL = {
 
 export function typeLabel(type) {
   return TYPE_LABEL[type] || type || '';
+}
+
+// Quotes for lists (watchlist, markets) change all day, so they are kept for a minute only.
+const QUOTE_TTL_MS = 60_000;
+const quoteCache = new Map();
+
+/** { [symbol]: { price, change, changePct, spark: number[] } } for up to 20 symbols. */
+export async function loadQuotes(symbols) {
+  const key = [...symbols].sort().join(',');
+  const hit = quoteCache.get(key);
+  if (hit && Date.now() - hit.at < QUOTE_TTL_MS) return hit.promise;
+  const promise = getJson(`/api/quotes?symbols=${encodeURIComponent(symbols.join(','))}`)
+    .then((body) => Object.fromEntries((body.quotes ?? []).map((q) => [q.symbol, q])))
+    .catch((e) => {
+      quoteCache.delete(key);
+      throw e;
+    });
+  quoteCache.set(key, { at: Date.now(), promise });
+  return promise;
 }

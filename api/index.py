@@ -1,11 +1,14 @@
 import io
 import math
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pandas as pd
 import yfinance as yf
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import StreamingResponse
 
 app = FastAPI(title="YuhuuFinance API")
@@ -16,8 +19,11 @@ app.add_middleware(
     allow_methods=["GET"],
     allow_headers=["*"],
 )
+# Price history JSON is large (a few MB for "max"); gzip shrinks it about 5x.
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 XLSX_MEDIA = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+CHART_COLUMNS = ["Date", "Open", "High", "Low", "Close", "Volume"]
 SEARCH_TYPES = {"EQUITY", "ETF", "INDEX", "MUTUALFUND", "CURRENCY", "CRYPTOCURRENCY"}
 
 
@@ -160,11 +166,69 @@ def get_ticker_info(ticker: str):
         "marketCap": _num(info.get("marketCap")),
         "longBusinessSummary": info.get("longBusinessSummary", ""),
         "website": info.get("website"),
+        # Valuation, for stocks only (None for indexes, currencies, crypto).
+        "trailingPE": _num(info.get("trailingPE")),
+        "trailingEps": _num(info.get("trailingEps")),
+        # yfinance gives dividendYield already as a percentage (0.31 means 0.31 %).
+        "dividendYield": _num(info.get("dividendYield")),
+        "targetMeanPrice": _num(info.get("targetMeanPrice")),
         "marketTime": _num(info.get("regularMarketTime")),
         "marketState": info.get("marketState"),
         "exchangeTimezone": info.get("exchangeTimezoneName"),
         "options": options,
     }
+
+
+# Small quotes for lists (watchlist, market overview): last price, change vs the day before,
+# and a month of closes for a sparkline. Kept for a minute so the home page stays quick.
+QUOTE_TTL = 60
+_quote_cache: dict[str, tuple[float, dict]] = {}
+
+
+def _quote(symbol: str) -> dict:
+    hit = _quote_cache.get(symbol)
+    if hit and time.time() - hit[0] < QUOTE_TTL:
+        return hit[1]
+    stock = yf.Ticker(symbol)
+    try:
+        closes = stock.history(period="1mo")["Close"].dropna()
+    except Exception:
+        closes = pd.Series(dtype=float)
+    # Price and previous close from the quote itself, as on the stock page. Daily bars can have
+    # gaps (Yahoo sometimes skips a day), so "last bar vs the one before" is only a fallback.
+    try:
+        info = stock.info or {}
+    except Exception:
+        info = {}
+    price = _num(info.get("regularMarketPrice") or info.get("currentPrice"))
+    prev = _num(info.get("regularMarketPreviousClose") or info.get("previousClose"))
+    if price is None and not closes.empty:
+        price = float(closes.iloc[-1])
+    if prev is None and len(closes) > 1:
+        prev = float(closes.iloc[-2])
+
+    if price is None:
+        out = {"symbol": symbol, "price": None}
+    else:
+        price = float(price)
+        out = {
+            "symbol": symbol,
+            "price": round(price, 4),
+            "change": round(price - prev, 4) if prev else None,
+            "changePct": round((price - prev) / prev * 100, 4) if prev else None,
+            "spark": [round(float(v), 4) for v in closes.tolist()],
+        }
+    _quote_cache[symbol] = (time.time(), out)
+    return out
+
+
+@app.get("/api/quotes")
+def get_quotes(symbols: str = Query(..., description="Comma-separated, at most 20")):
+    wanted = list(dict.fromkeys(s.strip().upper() for s in symbols.split(",") if s.strip()))[:20]
+    if not wanted:
+        return {"quotes": []}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return {"quotes": list(pool.map(_quote, wanted))}
 
 
 @app.get("/api/data")
@@ -187,6 +251,8 @@ def get_historical_data(
         df["Date"] = df.pop("Datetime").dt.strftime("%Y-%m-%d %H:%M:%S")
     else:
         df["Date"] = df["Date"].dt.strftime("%Y-%m-%d")
+    # Only what the chart and table show, rounded: keeps the payload small.
+    df = df[[c for c in CHART_COLUMNS if c in df.columns]].round(4)
     df = df.replace({np.nan: None})
     return {"data": df.to_dict(orient="records")}
 

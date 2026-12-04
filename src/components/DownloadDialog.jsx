@@ -94,7 +94,9 @@ export default function DownloadDialog({ open, onClose, kind, ticker, range, bou
             <span className="field-help">
               {rangeInvalid
                 ? 'The start date must be before the end date.'
-                : 'Filled in from the chart. History is available from ' + formatDate(bounds?.start) + '.'}
+                : bounds?.start
+                  ? 'Filled in from the chart. History is available from ' + formatDate(bounds.start) + '.'
+                  : 'Filled in from the chart.'}
             </span>
           </div>
         ) : (

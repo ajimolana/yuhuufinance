@@ -11,10 +11,15 @@ Built with React (Vite) and a FastAPI backend, ready to deploy on **Vercel**.
 - **Paste a Yahoo Finance link**: a `finance.yahoo.com` quote, history or options URL opens the same stock, dates and tab.
 - **Price chart**: line or candles, with volume and a 50-day average. In line mode the chart is green above the period's starting price and red below it.
   Periods: 5D, 1M, 6M, YTD, 1Y, 5Y, Max, or your own dates.
-- **Key numbers**: previous close, open, day range, 52-week range, volume, market cap, plus a market status line such as "At close: 4:00 PM EST."
+- **Key numbers**: previous close, open, day range, 52-week range, volume, market cap, P/E, EPS, dividend yield and the analysts' 1-year target. Tap any label for a one-line explanation. A status line says when the price is from, e.g. "At close: 4:00 PM EST."
+- **Watchlist**: star a stock to keep it on the home page with today's price, move and a one-month sparkline. Saved on the device, no account needed.
+- **Markets today**: IHSG, S&P 500, Nasdaq, USD/IDR and Bitcoin on the home page, refreshed every minute.
+- **Compare**: up to 4 stocks on one chart, each shown as % change from the start of the period.
 - **Downloads**: price history for any period or date range, and option chains (calls, puts or both), as Excel (`.xlsx`) or CSV.
 - **Light and dark mode**, and a layout that works from phones to wide screens.
-- Shareable URLs: `?ticker=BBCA.JK`, `?ticker=AAPL&start=2026-01-01&end=2026-06-30`, `?ticker=AAPL&tab=options`, `?q=bank`.
+- **Install as an app**: on iPhone, Share → Add to Home Screen; on Android or desktop Chrome, Install app. It opens full screen with its own icon.
+- **Fast by design**: a stock opens with its price and two years of history (a few KB), and the full history loads in the background. Suggestions start loading when you hover them, API responses are gzipped, and Back returns to where you were on the page.
+- Shareable URLs: `?ticker=BBCA.JK`, `?ticker=AAPL&start=2026-01-01&end=2026-06-30`, `?ticker=AAPL&tab=options`, `?q=bank`, `?compare=BBCA.JK,BBRI.JK`.
 
 ## Local development
 
@@ -53,6 +58,7 @@ Other scripts: `npm run build` for a production build, and `npm run lint` for ES
 | --- | --- |
 | `GET /api/search?q=` | Up to 8 matching symbols, IDX first |
 | `GET /api/info/{ticker}` | Name, price, key numbers, market status, option expiry dates |
+| `GET /api/quotes?symbols=A,B` | Price, today's change and a month of closes for up to 20 symbols (cached 60 s) |
 | `GET /api/data?ticker=&period=` or `&start=&end=` | Daily price history (end date included) |
 | `GET /api/download?ticker=&period=&format=csv\|excel` | Price history file |
 | `GET /api/options_data?ticker=&date=` | Calls and puts for one expiry date |
@@ -64,9 +70,10 @@ Other scripts: `npm run build` for a production build, and `npm run lint` for ES
 api/index.py          FastAPI backend (yfinance)
 src/App.jsx           routing, theme, loading
 src/components/       Home, SearchBox, SearchResults, StockView, PriceChart,
-                      HistoryTable, OptionsPanel, DownloadDialog, Logo
-src/lib/              API calls, number formatting, periods, logo paths
-public/               app icon (logo.svg, PNG icons)
+                      HistoryTable, OptionsPanel, DownloadDialog, Logo,
+                      WatchlistPanel, MarketOverview, Compare, CompareChart
+src/lib/              API calls, formatting, periods, watchlist, scroll, logo paths
+public/               app icons and manifest.webmanifest
 ```
 
 ## Deploying to Vercel

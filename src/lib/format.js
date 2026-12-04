@@ -38,10 +38,15 @@ export function formatPercent(value, { signed = true } = {}) {
   return `${value > 0 ? '+' : value < 0 ? '−' : ''}${s}%`;
 }
 
-export function formatSigned(value, currency) {
+/**
+ * "+1.25" / "−0.27". Decimals follow the price the change belongs to (ref), so a 0.27 move on a
+ * 94.85 stock reads "+0.27", while a coin priced 0.0123 still gets 4 decimals.
+ */
+export function formatSigned(value, currency, ref = value) {
   if (!isNum(value)) return '—';
   const sign = value > 0 ? '+' : value < 0 ? '−' : '';
-  return `${sign}${formatPrice(Math.abs(value), currency)}`;
+  const d = decimalsFor(currency, isNum(ref) ? ref : value);
+  return `${sign}${Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 }
 
 export function direction(value) {
@@ -77,4 +82,11 @@ export function marketStatusText(info) {
   if (state === 'REGULAR') return `As of ${time}. Market open.`;
   if (state.startsWith('PRE') && state !== 'PREPRE') return `As of ${time}. Pre-market.`;
   return `At close: ${time}.`;
+}
+
+/** Compact signed percentage for chart axes: "+12.3%", "−4.0%". */
+export function formatPct(v) {
+  if (!isNum(v)) return '—';
+  const s = Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${s}%`;
 }

@@ -1,13 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Moon, Sun } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { AlertCircle, ChevronLeft, Moon, Sun } from 'lucide-react';
 import SearchBox from './components/SearchBox';
+import Compare from './components/Compare';
 import Home from './components/Home';
 import Logo from './components/Logo';
 import SearchResults from './components/SearchResults';
 import StockView from './components/StockView';
-import { clearCache, loadStock, parseSearchInput, searchSymbols } from './lib/api';
+import TopProgress from './components/TopProgress';
+import { useHideOnScroll, useScrollRestoration } from './lib/scroll';
+import { useWatchlist } from './lib/watchlist';
+import { clearCache, loadFullHistory, loadStock, parseSearchInput, searchSymbols } from './lib/api';
 
 const RECENT_KEY = 'yuhuu_recent';
+
+// Opened from the home screen as an app: there is no browser Back button, so we show our own.
+const INSTALLED =
+  typeof window !== 'undefined' &&
+  (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true);
 
 function readRoute() {
   const p = new URLSearchParams(window.location.search);
@@ -19,6 +29,10 @@ function readRoute() {
       end: p.get('end'),
       tab: p.get('tab'),
     };
+  }
+  if (p.has('compare')) {
+    const symbols = (p.get('compare') || '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+    return { page: 'compare', symbols: [...new Set(symbols)].slice(0, 4) };
   }
   if (p.get('q')) return { page: 'results', query: p.get('q') };
   return { page: 'home' };
@@ -35,6 +49,8 @@ function routeUrl(route) {
     if (route.tab) p.set('tab', route.tab);
   } else if (route.page === 'results') {
     p.set('q', route.query);
+  } else if (route.page === 'compare') {
+    p.set('compare', route.symbols.join(','));
   }
   const qs = p.toString();
   return qs ? `?${qs}` : window.location.pathname;
@@ -62,9 +78,11 @@ export default function App() {
   const [route, setRoute] = useState(readRoute);
   const [theme, setTheme] = useState(() => localStorage.getItem('yuhuu_theme') || 'light');
   const [recent, setRecent] = useState(loadRecent);
+  const watchlist = useWatchlist();
 
   // Stock page data
-  const [stock, setStock] = useState({ ticker: null, info: null, history: [], error: '', loading: false });
+  // full: 'pending' while the long price history loads in the background, then 'ready' or 'failed'.
+  const [stock, setStock] = useState({ ticker: null, info: null, history: [], full: 'pending', error: '', loading: false });
   const [refreshing, setRefreshing] = useState(false);
 
   // Results page data
@@ -73,21 +91,48 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('yuhuu_theme', theme);
+    // Phone status bar (and installed app's title bar) matches the header.
+    const surface = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', surface || '#ffffff');
   }, [theme]);
 
-  const navigate = useCallback((next, { replace = false } = {}) => {
-    const url = routeUrl(next);
-    if (replace) window.history.replaceState(null, '', url);
-    else window.history.pushState(null, '', url);
-    setRoute(next);
-    window.scrollTo({ top: 0 });
-  }, []);
+  // Cross-fade between light and dark where the browser supports view transitions.
+  const toggleTheme = () => {
+    const apply = () => flushSync(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')));
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (document.startViewTransition && !calm) document.startViewTransition(apply);
+    else apply();
+  };
+
+  const { saveScroll, restoreScroll } = useScrollRestoration();
+  const headerHidden = useHideOnScroll();
+  const depth = useRef(0); // in-app pages we can go back to
+
+  const navigate = useCallback(
+    (next, { replace = false } = {}) => {
+      const url = routeUrl(next);
+      // replace = same page, updated in place (e.g. adding a stock to compare): stay where you are.
+      if (replace) window.history.replaceState(null, '', url);
+      else {
+        saveScroll();
+        window.history.pushState(null, '', url);
+        depth.current += 1;
+      }
+      setRoute(next);
+      if (!replace) window.scrollTo({ top: 0 });
+    },
+    [saveScroll],
+  );
 
   useEffect(() => {
-    const onPop = () => setRoute(readRoute());
+    const onPop = () => {
+      depth.current = Math.max(0, depth.current - 1);
+      setRoute(readRoute());
+      restoreScroll();
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [restoreScroll]);
 
   // Load the stock whenever the stock route changes.
   const routeTicker = route.page === 'stock' ? route.ticker : null;
@@ -95,22 +140,43 @@ export default function App() {
     if (!routeTicker) return undefined;
     let cancelled = false;
     // Defer so the loading state isn't set synchronously inside the effect.
+    const same = (s) => s.ticker === routeTicker;
     Promise.resolve().then(() => {
       if (cancelled) return;
-      setStock((s) => (s.ticker === routeTicker && s.info ? s : { ticker: routeTicker, info: null, history: [], error: '', loading: true }));
+      setStock((s) =>
+        same(s) && s.info
+          ? s
+          : { ticker: routeTicker, info: null, history: [], full: 'pending', error: '', loading: true },
+      );
     });
+    // Stage 1: info + one year of prices, enough to show the page.
     loadStock(routeTicker)
       .then(({ info, history }) => {
         if (cancelled) return;
-        setStock({ ticker: routeTicker, info, history, error: '', loading: false });
+        setStock((s) => ({
+          ticker: routeTicker,
+          info,
+          // Coming back to a stock whose full history is already here: keep it.
+          history: same(s) && s.full === 'ready' ? s.history : history,
+          full: same(s) && s.full === 'ready' ? 'ready' : 'pending',
+          error: '',
+          loading: false,
+        }));
         setRecent((prev) => {
           const next = [routeTicker, ...prev.filter((t) => t !== routeTicker)].slice(0, 6);
           localStorage.setItem(RECENT_KEY, JSON.stringify(next));
           return next;
         });
+        // Stage 2: the full history, quietly in the background.
+        return loadFullHistory(routeTicker).then(
+          (rows) => !cancelled && setStock((s) => (same(s) ? { ...s, history: rows.length ? rows : s.history, full: 'ready' } : s)),
+          () => !cancelled && setStock((s) => (same(s) ? { ...s, full: 'failed' } : s)),
+        );
       })
       .catch((e) => {
-        if (!cancelled) setStock({ ticker: routeTicker, info: null, history: [], error: e.message, loading: false });
+        if (!cancelled) {
+          setStock({ ticker: routeTicker, info: null, history: [], full: 'failed', error: e.message, loading: false });
+        }
       });
     return () => {
       cancelled = true;
@@ -133,7 +199,11 @@ export default function App() {
     return () => controller.abort();
   }, [routeQuery]);
 
-  const openStock = useCallback((symbol, extra = {}) => navigate({ page: 'stock', ticker: symbol.toUpperCase(), ...extra }), [navigate]);
+  // extra.name (from a suggestion or chip) is shown straight away while the stock loads.
+  const openStock = useCallback(
+    (symbol, extra = {}) => navigate({ page: 'stock', ticker: symbol.toUpperCase(), ...extra }),
+    [navigate],
+  );
 
   // Enter pressed without choosing a suggestion.
   const submitSearch = useCallback(
@@ -167,8 +237,19 @@ export default function App() {
     setRefreshing(true);
     clearCache(routeTicker);
     try {
-      const { info, history } = await loadStock(routeTicker);
-      setStock({ ticker: routeTicker, info, history, error: '', loading: false });
+      // If the long history was already here, refresh it too so the chart doesn't shrink to a year.
+      const hadFull = stock.full === 'ready';
+      const [{ info, history }, full] = await Promise.all([
+        loadStock(routeTicker),
+        hadFull ? loadFullHistory(routeTicker) : null,
+      ]);
+      setStock((s) => ({
+        ...s,
+        info,
+        history: full?.length ? full : hadFull ? s.history : history,
+        error: '',
+        loading: false,
+      }));
     } catch (e) {
       setStock((s) => ({ ...s, error: e.message }));
     } finally {
@@ -177,11 +258,26 @@ export default function App() {
   };
 
   const showStock = route.page === 'stock' && stock.ticker === route.ticker;
+  const busy =
+    refreshing ||
+    (route.page === 'stock' && (!showStock || stock.loading)) ||
+    (route.page === 'results' && (results.query !== route.query || results.loading));
+  const viewKey = route.page === 'stock' ? `s:${route.ticker}` : route.page === 'results' ? `q:${route.query}` : route.page;
 
   return (
     <>
-      <header className="topbar">
+      <TopProgress active={busy} />
+      <header className={`topbar${headerHidden ? ' is-hidden' : ''}`}>
         <div className="topbar-inner">
+          {INSTALLED && route.page !== 'home' && (
+            <button
+              className="icon-btn back-btn"
+              aria-label="Back"
+              onClick={() => (depth.current > 0 ? window.history.back() : navigate({ page: 'home' }))}
+            >
+              <ChevronLeft size={24} />
+            </button>
+          )}
           <button className="brand" onClick={() => navigate({ page: 'home' })} aria-label="yuhuu finance home">
             <img className="brand-icon" src="/logo.svg" alt="" />
             <Logo variant="oneLine" title="" />
@@ -189,7 +285,7 @@ export default function App() {
           {route.page !== 'home' ? <SearchBox onPick={openStock} onSubmit={submitSearch} /> : <div className="topbar-spacer" />}
           <button
             className="icon-btn"
-            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
           >
@@ -199,15 +295,27 @@ export default function App() {
       </header>
 
       <main className="page">
+        <div className="page-view" key={viewKey}>
         {route.page === 'home' && (
           <Home
             onPick={openStock}
             onSubmit={submitSearch}
             recent={recent}
+            watchlist={watchlist.list}
+            onToggleWatch={watchlist.toggle}
             onClearRecent={() => {
               setRecent([]);
               localStorage.removeItem(RECENT_KEY);
             }}
+          />
+        )}
+
+        {route.page === 'compare' && (
+          <Compare
+            symbols={route.symbols}
+            theme={theme}
+            onOpen={openStock}
+            onChange={(symbols) => navigate({ page: 'compare', symbols }, { replace: true })}
           />
         )}
 
@@ -220,7 +328,9 @@ export default function App() {
           />
         )}
 
-        {route.page === 'stock' && (!showStock || stock.loading) && !stock.error && <StockSkeleton />}
+        {route.page === 'stock' && (!showStock || stock.loading) && !stock.error && (
+          <StockSkeleton ticker={route.ticker} name={route.name} />
+        )}
 
         {route.page === 'stock' && showStock && stock.error && !stock.info && (
           <div className="notice notice-error" role="alert">
@@ -236,7 +346,7 @@ export default function App() {
         )}
 
         {route.page === 'stock' && showStock && stock.info && (
-          <>
+          <div className="page-view fade-only">
             {stock.error && (
               <div className="notice notice-error" role="alert">
                 <AlertCircle size={20} aria-hidden="true" />
@@ -247,14 +357,21 @@ export default function App() {
               key={stock.ticker}
               info={stock.info}
               history={stock.history}
+              fullHistory={stock.full}
               theme={theme}
               initialRange={route.start && route.end ? { start: route.start, end: route.end } : null}
               initialTab={route.tab}
               onRefresh={refresh}
               refreshing={refreshing}
+              watching={watchlist.has(stock.info.ticker)}
+              onToggleWatch={() =>
+                watchlist.toggle({ symbol: stock.info.ticker, name: stock.info.name, currency: stock.info.currency })
+              }
+              onCompare={() => navigate({ page: 'compare', symbols: [stock.info.ticker] })}
             />
-          </>
+          </div>
         )}
+        </div>
 
         <p className="footer-note">
           Data from Yahoo Finance, may be delayed. For information only, not investment advice.
@@ -264,13 +381,27 @@ export default function App() {
   );
 }
 
-function StockSkeleton() {
+/**
+ * Placeholder shaped like the stock page, so nothing jumps when it loads. What we already know
+ * (the code, and the name when it came from a suggestion) shows at once; the grey blocks fade in
+ * only if loading takes longer than a moment.
+ */
+function StockSkeleton({ ticker, name }) {
   return (
-    <div aria-busy="true" aria-label="Loading" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div className="skeleton" style={{ height: 28, width: '40%' }} />
-      <div className="skeleton" style={{ height: 52, width: '30%' }} />
-      <div className="skeleton" style={{ height: 420 }} />
-      <div className="skeleton" style={{ height: 140 }} />
+    <div className="stock-skeleton" aria-busy="true" aria-label={`Loading ${ticker}`}>
+      <section className="stock-header">
+        <div style={{ flex: 1 }}>
+          {name ? <h1 className="stock-name">{name}</h1> : <div className="skeleton late" style={{ height: 30, width: 'min(420px, 70%)' }} />}
+          <div className="stock-title">
+            <strong>{ticker}</strong>
+            <span className="skeleton late" style={{ height: 22, width: 72 }} />
+          </div>
+          <div className="skeleton late" style={{ height: 50, width: 'min(300px, 80%)', marginTop: 10 }} />
+          <div className="skeleton late" style={{ height: 14, width: 180, marginTop: 10 }} />
+        </div>
+      </section>
+      <div className="skeleton late skeleton-chart" />
+      <div className="skeleton late" style={{ height: 150 }} />
     </div>
   );
 }

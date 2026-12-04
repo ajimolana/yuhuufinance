@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, CalendarRange, Download, Minus, RotateCw } from 'lucide-react';
+import { CalendarRange, Download, GitCompareArrows, RotateCw, Star } from 'lucide-react';
+import DirIcon from './DirIcon';
 import PriceChart from './PriceChart';
 import HistoryTable from './HistoryTable';
 import OptionsPanel from './OptionsPanel';
@@ -28,33 +29,79 @@ function withSMA(rows) {
   });
 }
 
-function ChangeIcon({ dir, size = 18 }) {
-  if (dir === 'up') return <ArrowUpRight size={size} aria-hidden="true" />;
-  if (dir === 'down') return <ArrowDownRight size={size} aria-hidden="true" />;
-  return <Minus size={size} aria-hidden="true" />;
-}
+const ChangeIcon = DirIcon;
 
-function RangeStat({ label, low, high, value, currency }) {
-  const pct = isNum(low) && isNum(high) && isNum(value) && high > low ? ((value - low) / (high - low)) * 100 : null;
+// One plain sentence per number, shown when its label is tapped.
+const HELP = {
+  prevClose: 'The price when the market closed on the last trading day.',
+  open: 'The first price when the market opened today.',
+  dayRange: 'The lowest and highest price today. The dot shows where the price is now.',
+  yearRange: 'The lowest and highest price over the last 52 weeks. The dot shows where the price is now.',
+  volume: 'How many shares changed hands today. More volume means more people are trading it.',
+  marketCap: 'What the whole company is worth on the market: the share price times all its shares.',
+  pe: 'Price divided by profit per share over the last year. A higher number means investors pay more for each unit of profit.',
+  eps: 'Earnings per share: the company’s profit over the last 12 months, divided by its number of shares.',
+  dividend: 'Cash the company paid out to shareholders over a year, as a percentage of today’s price.',
+  target: 'The average price analysts expect in a year. It is a forecast, not a promise.',
+  since: 'The first day Yahoo Finance has prices for. Downloads can go back this far.',
+};
+
+/** A key number. Tapping the label shows what it means. */
+function Stat({ label, help, value, plain = false, children }) {
+  const [open, setOpen] = useState(false);
   return (
     <div className="stat">
-      <div className="stat-label">{label}</div>
-      <div className="stat-value num">
-        {formatPrice(low, currency)} – {formatPrice(high, currency)}
+      <div className="stat-label">
+        {help ? (
+          <button className="term" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            {label}
+          </button>
+        ) : (
+          label
+        )}
       </div>
+      <div className={`stat-value${plain ? '' : ' num'}`}>{value}</div>
+      {children}
+      {open && <p className="term-tip">{help}</p>}
+    </div>
+  );
+}
+
+function RangeStat({ label, help, low, high, value, currency }) {
+  const pct = isNum(low) && isNum(high) && isNum(value) && high > low ? ((value - low) / (high - low)) * 100 : null;
+  return (
+    <Stat label={label} help={help} value={`${formatPrice(low, currency)} – ${formatPrice(high, currency)}`}>
       {pct != null && (
         <div className="range-bar" aria-hidden="true">
           <span style={{ left: `${Math.min(100, Math.max(0, pct))}%` }} />
         </div>
       )}
-    </div>
+    </Stat>
   );
 }
 
-export default function StockView({ info, history, theme, initialRange, initialTab, onRefresh, refreshing }) {
+/**
+ * fullHistory: 'pending' while only the last year of prices is here (the rest loads in the
+ * background), then 'ready', or 'failed' if the long history couldn't be loaded.
+ */
+export default function StockView({
+  info,
+  history,
+  fullHistory = 'ready',
+  theme,
+  initialRange,
+  initialTab,
+  onRefresh,
+  refreshing,
+  watching = false,
+  onToggleWatch,
+  onCompare,
+}) {
   const currency = info.currency;
   const firstDate = history[0]?.Date?.slice(0, 10);
   const lastDate = history.at(-1)?.Date?.slice(0, 10);
+  // Earliest date we can honestly offer: unknown until the full history is here.
+  const minDate = fullHistory === 'pending' ? undefined : firstDate;
 
   const [preset, setPreset] = useState(initialRange ? 'CUSTOM' : '1Y');
   const [custom, setCustom] = useState(initialRange || null);
@@ -87,6 +134,22 @@ export default function StockView({ info, history, theme, initialRange, initialT
   const dayChange = isNum(price) && isNum(prev) ? price - prev : null;
   const dayPct = isNum(dayChange) && prev ? (dayChange / prev) * 100 : null;
   const dayDir = direction(dayChange);
+
+  // Flash the price softly green/red when a refresh changes it (not on first show).
+  const [shownPrice, setShownPrice] = useState(price);
+  const [flash, setFlash] = useState(null);
+  if (price !== shownPrice) {
+    setShownPrice(price);
+    if (isNum(price) && isNum(shownPrice)) {
+      setFlash((f) => ({ dir: price > shownPrice ? 'up' : 'down', n: (f?.n ?? 0) + 1 }));
+    }
+  }
+
+  // 5Y, Max or older custom dates need the long history; until it arrives, say so instead of
+  // showing a year of data under a "5 years" label.
+  const needsFull =
+    preset === '5Y' || preset === 'MAX' || (preset === 'CUSTOM' && range && firstDate && range.start < firstDate);
+  const pending = needsFull && fullHistory === 'pending';
 
   // Move across the selected chart period.
   const firstClose = rows.find((r) => isNum(r.Close))?.Close;
@@ -127,9 +190,20 @@ export default function StockView({ info, history, theme, initialRange, initialT
             <strong style={{ color: 'var(--text)' }}>{info.ticker}</strong>
             {info.exchange && <span className="badge">{info.exchange}</span>}
             {info.sector && <span className="badge">{info.sector}</span>}
+            {onToggleWatch && (
+              <button
+                className={`btn btn-sm watch-btn${watching ? ' is-on' : ''}`}
+                aria-pressed={watching}
+                onClick={onToggleWatch}
+                title={watching ? 'Remove from your watchlist' : 'Keep it on your home page'}
+              >
+                <Star size={15} fill={watching ? 'currentColor' : 'none'} aria-hidden="true" />
+                {watching ? 'Watching' : 'Watch'}
+              </button>
+            )}
           </div>
           <div className="price-row">
-            <span className="price num">
+            <span key={flash?.n} className={`price num${flash ? ` flash-${flash.dir}` : ''}`}>
               {formatPrice(price, currency)}
               <span className="price-currency">{currency}</span>
             </span>
@@ -137,7 +211,7 @@ export default function StockView({ info, history, theme, initialRange, initialT
               <span className={`change change-big ${dayDir}`} title="Change today vs. previous close">
                 <ChangeIcon dir={dayDir} size={22} />
                 <span className="num">
-                  {formatSigned(dayChange, currency)} ({formatPercent(dayPct)})
+                  {formatSigned(dayChange, currency, price)} ({formatPercent(dayPct)})
                 </span>
               </span>
             )}
@@ -157,7 +231,8 @@ export default function StockView({ info, history, theme, initialRange, initialT
       </section>
 
       {/* Chart */}
-      <section className="card chart-card" aria-label="Price chart">
+      <section className={`card chart-card${pending ? ' is-pending' : ''}`} aria-label="Price chart" aria-busy={pending}>
+        {pending && <div className="card-progress" aria-hidden="true" />}
         {history.length === 0 ? (
           <div className="empty">No price history is available for this symbol.</div>
         ) : (
@@ -197,7 +272,7 @@ export default function StockView({ info, history, theme, initialRange, initialT
                     type="date"
                     aria-label="From"
                     value={range.start}
-                    min={firstDate}
+                    min={minDate}
                     max={range.end}
                     onChange={(e) => e.target.value && setCustomDate('start', e.target.value)}
                   />
@@ -216,17 +291,18 @@ export default function StockView({ info, history, theme, initialRange, initialT
             )}
 
             <div className="chart-summary">
-              {periodChange != null && (
+              {pending && <span className="muted">Loading older prices…</span>}
+              {!pending && periodChange != null && (
                 <span className={`change ${periodDir}`} style={{ fontSize: '0.95rem' }}>
                   <ChangeIcon dir={periodDir} size={16} />
                   <span className="num">
-                    {formatSigned(periodChange, currency)} ({formatPercent(periodPct)})
+                    {formatSigned(periodChange, currency, lastClose)} ({formatPercent(periodPct)})
                   </span>
                 </span>
               )}
               <span>
-                {preset === 'CUSTOM' ? 'Custom range' : presetTitle(preset)} · {formatDate(range?.start)} –{' '}
-                {formatDate(range?.end)}
+                {preset === 'CUSTOM' ? 'Custom range' : presetTitle(preset)}
+                {!pending && ` · ${formatDate(range?.start)} – ${formatDate(range?.end)}`}
               </span>
             </div>
 
@@ -256,9 +332,15 @@ export default function StockView({ info, history, theme, initialRange, initialT
                   <span className="swatch" style={{ background: 'var(--chart-sma)' }} />
                   50-day average
                 </button>
+                {onCompare && (
+                  <button className="toggle" onClick={onCompare} title="See how it moved next to other stocks">
+                    <GitCompareArrows size={15} aria-hidden="true" />
+                    Compare
+                  </button>
+                )}
               </div>
-              <span className="muted" style={{ fontSize: '0.8rem' }}>
-                Scroll to zoom · drag to move · tap a period to reset
+              <span className="muted chart-hint" style={{ fontSize: '0.8rem' }}>
+                Drag to move · drag the dates to zoom · tap a period to reset
               </span>
             </div>
           </>
@@ -268,16 +350,11 @@ export default function StockView({ info, history, theme, initialRange, initialT
       {/* Key numbers */}
       <section className="card" aria-label="Key numbers">
         <div className="stats-grid">
-          <div className="stat">
-            <div className="stat-label">Previous close</div>
-            <div className="stat-value num">{formatPrice(info.previousClose, currency)}</div>
-          </div>
-          <div className="stat">
-            <div className="stat-label">Open</div>
-            <div className="stat-value num">{formatPrice(info.regularMarketOpen, currency)}</div>
-          </div>
+          <Stat label="Previous close" help={HELP.prevClose} value={formatPrice(info.previousClose, currency)} />
+          <Stat label="Open" help={HELP.open} value={formatPrice(info.regularMarketOpen, currency)} />
           <RangeStat
             label="Day range"
+            help={HELP.dayRange}
             low={info.regularMarketDayLow}
             high={info.regularMarketDayHigh}
             value={price}
@@ -285,33 +362,35 @@ export default function StockView({ info, history, theme, initialRange, initialT
           />
           <RangeStat
             label="52-week range"
+            help={HELP.yearRange}
             low={info.fiftyTwoWeekLow}
             high={info.fiftyTwoWeekHigh}
             value={price}
             currency={currency}
           />
-          <div className="stat">
-            <div className="stat-label">Volume</div>
-            <div className="stat-value num" title={formatInteger(info.volume)}>
-              {formatCompact(info.volume)}
-            </div>
-          </div>
-          <div className="stat">
-            <div className="stat-label">Market cap</div>
-            <div className="stat-value num">
-              {isNum(info.marketCap) ? `${currency} ${formatCompact(info.marketCap)}` : '—'}
-            </div>
-          </div>
-          <div className="stat">
-            <div className="stat-label">Industry</div>
-            <div className="stat-value" style={{ fontSize: '0.95rem' }}>
-              {info.industry || info.sector || '—'}
-            </div>
-          </div>
-          <div className="stat">
-            <div className="stat-label">Data available since</div>
-            <div className="stat-value">{formatDate(firstDate)}</div>
-          </div>
+          <Stat label="Volume" help={HELP.volume} value={<span title={formatInteger(info.volume)}>{formatCompact(info.volume)}</span>} />
+          <Stat
+            label="Market cap"
+            help={HELP.marketCap}
+            value={isNum(info.marketCap) ? `${currency} ${formatCompact(info.marketCap)}` : '—'}
+          />
+          {isNum(info.trailingPE) && <Stat label="P/E ratio" help={HELP.pe} value={formatPrice(info.trailingPE)} />}
+          {isNum(info.trailingEps) && <Stat label="EPS" help={HELP.eps} value={formatPrice(info.trailingEps, currency)} />}
+          {isNum(info.dividendYield) && (
+            <Stat label="Dividend yield" help={HELP.dividend} value={formatPercent(info.dividendYield, { signed: false })} />
+          )}
+          {isNum(info.targetMeanPrice) && (
+            <Stat label="1-year target" help={HELP.target} value={formatPrice(info.targetMeanPrice, currency)} />
+          )}
+          <Stat label="Industry" plain value={<span style={{ fontSize: '0.95rem' }}>{info.industry || info.sector || '—'}</span>} />
+          <Stat
+            label="Data available since"
+            help={HELP.since}
+            plain
+            value={
+              fullHistory === 'pending' ? <span className="skeleton skeleton-inline" aria-label="Loading" /> : formatDate(firstDate)
+            }
+          />
         </div>
       </section>
 
@@ -378,7 +457,7 @@ export default function StockView({ info, history, theme, initialRange, initialT
           expiry={dialog.expiry}
           ticker={info.ticker}
           range={range}
-          bounds={{ start: firstDate, end: lastDate }}
+          bounds={{ start: minDate, end: lastDate }}
           onClose={() => setDialog(null)}
         />
       )}

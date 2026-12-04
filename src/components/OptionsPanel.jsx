@@ -87,7 +87,7 @@ export default function OptionsPanel({ ticker, expiries, currency, onDownload })
                     <td>{formatPrice(r.lastPrice, currency)}</td>
                     <td>{formatPrice(r.bid, currency)}</td>
                     <td>{formatPrice(r.ask, currency)}</td>
-                    <td className={direction(r.change)}>{formatSigned(r.change, currency)}</td>
+                    <td className={direction(r.change)}>{formatSigned(r.change, currency, r.lastPrice)}</td>
                     <td>{formatInteger(r.volume)}</td>
                     <td>{formatInteger(r.openInterest)}</td>
                     <td>{r.impliedVolatility != null ? formatPercent(r.impliedVolatility * 100, { signed: false }) : '—'}</td>

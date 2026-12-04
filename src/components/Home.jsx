@@ -1,6 +1,9 @@
 import { Clock, X } from 'lucide-react';
 import SearchBox from './SearchBox';
 import Logo from './Logo';
+import MarketOverview from './MarketOverview';
+import WatchlistPanel from './WatchlistPanel';
+import { prefetchStock } from '../lib/api';
 
 const POPULAR = [
   { symbol: '^JKSE', label: 'IHSG' },
@@ -19,7 +22,7 @@ const STEPS = [
   { title: 'Download', text: 'Save the price history to Excel or CSV for any date range.' },
 ];
 
-export default function Home({ onPick, onSubmit, recent, onClearRecent }) {
+export default function Home({ onPick, onSubmit, recent, onClearRecent, watchlist, onToggleWatch }) {
   return (
     <section className="home">
       <div>
@@ -33,6 +36,10 @@ export default function Home({ onPick, onSubmit, recent, onClearRecent }) {
 
       <SearchBox large autoFocus onPick={onPick} onSubmit={onSubmit} />
 
+      {watchlist.length > 0 && <WatchlistPanel list={watchlist} onPick={onPick} onToggle={onToggleWatch} />}
+
+      <MarketOverview onPick={onPick} />
+
       {recent.length > 0 && (
         <div className="chip-group">
           <span className="chip-group-label">
@@ -43,7 +50,13 @@ export default function Home({ onPick, onSubmit, recent, onClearRecent }) {
           </span>
           <div className="chips">
             {recent.map((s) => (
-              <button key={s} className="chip" onClick={() => onPick(s)}>
+              <button
+                key={s}
+                className="chip"
+                onClick={() => onPick(s)}
+                onPointerEnter={() => prefetchStock(s)}
+                onFocus={() => prefetchStock(s)}
+              >
                 <Clock size={14} aria-hidden="true" />
                 {s}
               </button>
@@ -56,7 +69,13 @@ export default function Home({ onPick, onSubmit, recent, onClearRecent }) {
         <span className="chip-group-label">Popular</span>
         <div className="chips">
           {POPULAR.map((p) => (
-            <button key={p.symbol} className="chip" onClick={() => onPick(p.symbol)}>
+            <button
+              key={p.symbol}
+              className="chip"
+              onClick={() => onPick(p.symbol)}
+              onPointerEnter={() => prefetchStock(p.symbol)}
+              onFocus={() => prefetchStock(p.symbol)}
+            >
               {p.label} <small>{p.symbol}</small>
             </button>
           ))}
