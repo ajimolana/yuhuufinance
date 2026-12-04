@@ -11,7 +11,7 @@ import TopProgress from './components/TopProgress';
 import { useHideOnScroll, useScrollRestoration } from './lib/scroll';
 import { useWatchlist } from './lib/watchlist';
 import { clearCache, loadFullHistory, loadStock, parseSearchInput, searchSymbols } from './lib/api';
-import { stockPath, tickerFromPath } from './lib/seo';
+import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, SITE_NAME, SITE_URL, stockDescription, stockPath, stockTitle, tickerFromPath } from './lib/seo';
 
 const RECENT_KEY = 'yuhuu_recent';
 
@@ -52,6 +52,13 @@ function routeUrl(route) {
   }
   const qs = p.toString();
   return qs ? `${path}?${qs}` : path;
+}
+
+/** Title, description and canonical address for the page being shown. */
+function setPageMeta({ title, description, url }) {
+  document.title = title;
+  document.querySelector('meta[name="description"]')?.setAttribute('content', description);
+  document.querySelector('link[rel="canonical"]')?.setAttribute('href', url);
 }
 
 function loadRecent() {
@@ -144,6 +151,32 @@ export default function App() {
     // Only on the first load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Tab title, description and canonical address follow the page.
+  const stockName = route.page === 'stock' && stock.ticker === route.ticker ? stock.info?.name : null;
+  useEffect(() => {
+    if (route.page === 'stock') {
+      setPageMeta({
+        title: stockTitle(route.ticker, stockName),
+        description: stockDescription(route.ticker, stockName),
+        url: SITE_URL + stockPath(route.ticker),
+      });
+    } else if (route.page === 'results') {
+      setPageMeta({
+        title: `Search results for “${route.query}” · ${SITE_NAME}`,
+        description: DEFAULT_DESCRIPTION,
+        url: `${SITE_URL}/?q=${encodeURIComponent(route.query)}`,
+      });
+    } else if (route.page === 'compare') {
+      setPageMeta({
+        title: route.symbols.length ? `Compare ${route.symbols.join(', ')} · ${SITE_NAME}` : `Compare stocks · ${SITE_NAME}`,
+        description: 'See how stocks moved against each other, as % change from the start of the period. Data from Yahoo Finance.',
+        url: `${SITE_URL}/?compare=${route.symbols.join(',')}`,
+      });
+    } else {
+      setPageMeta({ title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION, url: `${SITE_URL}/` });
+    }
+  }, [route, stockName]);
 
   // Load the stock whenever the stock route changes.
   const routeTicker = route.page === 'stock' ? route.ticker : null;

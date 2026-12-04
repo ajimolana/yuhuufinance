@@ -54,6 +54,8 @@ Or start both in one terminal with `npm run dev:all` (activate the virtual envir
 
 Other scripts: `npm run build` for a production build, and `npm run lint` for ESLint.
 
+`npm run build` also runs `scripts/prerender.mjs`, which writes a page for each popular stock (`dist/stock/<SYMBOL>/index.html`) with its own title and description, plus `dist/sitemap.xml`, so search engines can read them without running the app. To add a stock, add it to the list in that script.
+
 ## API
 
 | Endpoint | What it returns |
@@ -79,7 +81,8 @@ src/components/       pages: Home, SearchResults, StockView, Compare
                       Sparkline, TopProgress, DirIcon, Logo
 src/lib/              api, format, periods, watchlist, useQuotes, scroll, seo, logoPaths
 src/index.css         all styles, light and dark theme tokens
-public/               app icons and manifest.webmanifest
+public/               app icons, manifest.webmanifest, robots.txt, og-image.png (link preview)
+scripts/prerender.mjs pre-renders popular stock pages and the sitemap after the build
 scripts/build_idx_list.py  refreshes api/_idx_stocks.py from Yahoo (run it now and then)
 ```
 

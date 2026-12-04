@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Download price history for IDX and global stocks to Excel or CSV, for any date range. Prices and charts from Yahoo Finance." />
+    <link rel="canonical" href="https://yuhuufinance.vercel.app/" />
+    <!-- Link previews (WhatsApp, X, Facebook, LinkedIn…). scripts/prerender.mjs sets per-stock values. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YuhuuFinance" />
+    <meta property="og:title" content="YuhuuFinance · Download stock prices to Excel" />
+    <meta property="og:description" content="Download price history for IDX and global stocks to Excel or CSV, for any date range. Prices and charts from Yahoo Finance." />
+    <meta property="og:url" content="https://yuhuufinance.vercel.app/" />
+    <meta property="og:image" content="https://yuhuufinance.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="YuhuuFinance: download any stock's history" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -24,10 +36,28 @@
       try {
         document.documentElement.dataset.theme = localStorage.getItem('yuhuu_theme') || 'light';
       } catch (e) {}
+      // The home page text below is for search engines and the first paint; hide it on other pages.
+      if (location.pathname !== '/' || location.search) document.documentElement.classList.add('not-home');
+    </script>
+    <script type="application/ld+json" id="site-ld">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "YuhuuFinance",
+        "url": "https://yuhuufinance.vercel.app/",
+        "description": "Download price history for IDX and global stocks to Excel or CSV, for any date range. Prices and charts from Yahoo Finance.",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><main class="page prerender-home"><section class="home"><div>
+      <h1>Download any stock's history</h1>
+      <p class="lead">Prices for IDX and global stocks from Yahoo Finance, ready for Excel or CSV. Any date range, one click.</p>
+    </div></section></main></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

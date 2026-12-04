@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://yuhuufinance.vercel.app/sitemap.xml

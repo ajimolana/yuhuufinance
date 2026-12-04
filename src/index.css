@@ -468,6 +468,22 @@ button {
   margin-top: 10px;
 }
 
+/* Text written into the HTML for search engines (index.html, scripts/prerender.mjs).
+   React replaces it as soon as the app starts. */
+.not-home .prerender-home {
+  display: none;
+}
+
+.prerender-stock {
+  padding-top: 32px;
+}
+
+.prerender-stock p {
+  color: var(--text-2);
+  max-width: 640px;
+  margin-top: 10px;
+}
+
 .home .searchbox {
   width: 100%;
   max-width: 640px;
