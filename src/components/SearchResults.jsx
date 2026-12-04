@@ -26,7 +26,7 @@ export default function SearchResults({ query, results, loading, onPick }) {
           <div className="empty">
             <SearchX size={36} aria-hidden="true" />
             <strong style={{ color: 'var(--text)' }}>No matches found</strong>
-            <p>Check the spelling, or try the company's short name (e.g. “Mandiri”) or its code (e.g. “BMRI”).</p>
+            <p>Check the spelling, or try the company's short name or its stock code.</p>
           </div>
         ) : (
           <ul className="results-list">

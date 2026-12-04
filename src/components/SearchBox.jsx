@@ -118,7 +118,7 @@ export default function SearchBox({ onPick, onSubmit, large = false, autoFocus =
           autoComplete="off"
           spellCheck="false"
           autoFocus={autoFocus}
-          placeholder={placeholder || 'Search a company or code, e.g. Mandiri, BBCA, Apple'}
+          placeholder={placeholder || 'Search a company or code'}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
