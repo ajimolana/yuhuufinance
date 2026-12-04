@@ -18,7 +18,7 @@ Download price history for any stock, IDX and global, to Excel or CSV, for any d
 - **Light and dark mode**, and a layout that works from phones to wide screens.
 - **Install as an app**: on iPhone, Share → Add to Home Screen; on Android or desktop Chrome, Install app. It opens full screen with its own icon.
 - **Fast by design**: a stock opens with its price and two years of history (a few KB), and the full history loads in the background. Suggestions start loading when you hover them, API responses are gzipped and cached at Vercel's edge (a day for past date ranges, a minute for live prices), and Back returns to where you were on the page.
-- Shareable URLs: `?ticker=BBCA.JK`, `?ticker=AAPL&start=2026-01-01&end=2026-06-30`, `?ticker=AAPL&tab=options`, `?q=bank`, `?compare=BBCA.JK,BBRI.JK`.
+- Shareable URLs: `/stock/{code}/` for a stock (add `?start=&end=` for dates or `?tab=options`), `/?q={text}` for search results, `/?compare={code},{code}` to compare. Old `?ticker=` links still work.
 
 ## Local development
 
@@ -77,7 +77,7 @@ src/components/       pages: Home, SearchResults, StockView, Compare
                       parts: SearchBox, PriceChart, CompareChart, HistoryTable,
                       OptionsPanel, DownloadDialog, WatchlistPanel, MarketOverview,
                       Sparkline, TopProgress, DirIcon, Logo
-src/lib/              api, format, periods, watchlist, useQuotes, scroll, logoPaths
+src/lib/              api, format, periods, watchlist, useQuotes, scroll, seo, logoPaths
 src/index.css         all styles, light and dark theme tokens
 public/               app icons and manifest.webmanifest
 scripts/build_idx_list.py  refreshes api/_idx_stocks.py from Yahoo (run it now and then)
@@ -86,7 +86,7 @@ scripts/build_idx_list.py  refreshes api/_idx_stocks.py from Yahoo (run it now a
 ## Deployment
 
 The repository is connected to Vercel: every push to `main` deploys to https://yuhuufinance.vercel.app.
-`vercel.json` routes `/api/*` to `api/index.py`, which runs as a Python serverless function; everything else is the built React app.
+`vercel.json` routes `/api/*` to `api/index.py`, which runs as a Python serverless function, and sends any `/stock/...` address without a pre-rendered page to the app; everything else is the built React app.
 
 To deploy a copy of your own: import the repository in the [Vercel dashboard](https://vercel.com/dashboard) (**Add New > Project**) and keep the default settings.
 

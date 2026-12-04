@@ -11,6 +11,7 @@ import TopProgress from './components/TopProgress';
 import { useHideOnScroll, useScrollRestoration } from './lib/scroll';
 import { useWatchlist } from './lib/watchlist';
 import { clearCache, loadFullHistory, loadStock, parseSearchInput, searchSymbols } from './lib/api';
+import { stockPath, tickerFromPath } from './lib/seo';
 
 const RECENT_KEY = 'yuhuu_recent';
 
@@ -21,14 +22,10 @@ const INSTALLED =
 
 function readRoute() {
   const p = new URLSearchParams(window.location.search);
-  if (p.get('ticker')) {
-    return {
-      page: 'stock',
-      ticker: p.get('ticker').toUpperCase(),
-      start: p.get('start'),
-      end: p.get('end'),
-      tab: p.get('tab'),
-    };
+  // /stock/BBCA.JK; old ?ticker= links still work and are rewritten to that form on load.
+  const ticker = tickerFromPath(window.location.pathname) || p.get('ticker')?.toUpperCase();
+  if (ticker) {
+    return { page: 'stock', ticker, start: p.get('start'), end: p.get('end'), tab: p.get('tab') };
   }
   if (p.has('compare')) {
     const symbols = (p.get('compare') || '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
@@ -40,8 +37,9 @@ function readRoute() {
 
 function routeUrl(route) {
   const p = new URLSearchParams();
+  let path = '/';
   if (route.page === 'stock') {
-    p.set('ticker', route.ticker);
+    path = stockPath(route.ticker);
     if (route.start && route.end) {
       p.set('start', route.start);
       p.set('end', route.end);
@@ -53,7 +51,7 @@ function routeUrl(route) {
     p.set('compare', route.symbols.join(','));
   }
   const qs = p.toString();
-  return qs ? `?${qs}` : window.location.pathname;
+  return qs ? `${path}?${qs}` : path;
 }
 
 function loadRecent() {
@@ -137,6 +135,15 @@ export default function App() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, [restoreScroll]);
+
+  // An old ?ticker=AAPL link: show it at its own address, /stock/AAPL.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('ticker') && route.page === 'stock') {
+      window.history.replaceState(window.history.state, '', routeUrl(route));
+    }
+    // Only on the first load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Load the stock whenever the stock route changes.
   const routeTicker = route.page === 'stock' ? route.ticker : null;
