@@ -1,313 +1,276 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import SearchBar from './components/SearchBar';
-import PriceChart from './components/PriceChart';
-import DataTable from './components/DataTable';
-import DataFilter from './components/DataFilter';
-import OptionsDownloader from './components/OptionsDownloader';
-import ConfirmationModal from './components/ConfirmationModal';
-import RecentSearches from './components/RecentSearches';
-import { parseISO, startOfDay, endOfDay } from 'date-fns';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, Moon, Sun } from 'lucide-react';
+import SearchBox from './components/SearchBox';
+import Home from './components/Home';
+import Logo from './components/Logo';
+import SearchResults from './components/SearchResults';
+import StockView from './components/StockView';
+import { clearCache, loadStock, parseSearchInput, searchSymbols } from './lib/api';
 
-function App() {
-  const [currentTicker, setCurrentTicker] = useState('');
-  const [info, setInfo] = useState(null);
-  const [data, setData] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
-  
-  // Tab State
-  const [activeTab, setActiveTab] = useState(() => sessionStorage.getItem('yummy_activeTab') || 'chart');
-  
-  useEffect(() => {
-    sessionStorage.setItem('yummy_activeTab', activeTab);
-  }, [activeTab]);
-  const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
+const RECENT_KEY = 'yuhuu_recent';
 
-  // Date Range State
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [downloadModal, setDownloadModal] = useState({ isOpen: false, format: null });
-  const [recentSearches, setRecentSearches] = useState(() => {
-    try {
-      const saved = localStorage.getItem('yummyFinance_recentSearches');
-      return saved ? JSON.parse(saved) : [];
-    } catch (e) {
-      return [];
+function readRoute() {
+  const p = new URLSearchParams(window.location.search);
+  if (p.get('ticker')) {
+    return {
+      page: 'stock',
+      ticker: p.get('ticker').toUpperCase(),
+      start: p.get('start'),
+      end: p.get('end'),
+      tab: p.get('tab'),
+    };
+  }
+  if (p.get('q')) return { page: 'results', query: p.get('q') };
+  return { page: 'home' };
+}
+
+function routeUrl(route) {
+  const p = new URLSearchParams();
+  if (route.page === 'stock') {
+    p.set('ticker', route.ticker);
+    if (route.start && route.end) {
+      p.set('start', route.start);
+      p.set('end', route.end);
     }
-  });
+    if (route.tab) p.set('tab', route.tab);
+  } else if (route.page === 'results') {
+    p.set('q', route.query);
+  }
+  const qs = p.toString();
+  return qs ? `?${qs}` : window.location.pathname;
+}
 
-  const handleSearch = async (rawInput) => {
-    setIsLoading(true);
-    setError('');
-    setIsOverviewExpanded(false);
-    
-    let targetTicker = rawInput.trim();
-    let targetStart = null;
-    let targetEnd = null;
+function loadRecent() {
+  try {
+    return JSON.parse(localStorage.getItem(RECENT_KEY)) || [];
+  } catch {
+    return [];
+  }
+}
 
-    if (targetTicker.includes('finance.yahoo.com/quote/')) {
-      try {
-        const urlStr = rawInput.startsWith('http') ? rawInput : `https://${rawInput}`;
-        const url = new URL(urlStr);
-        
-        const p1 = url.searchParams.get('period1');
-        const p2 = url.searchParams.get('period2');
-        if (p1 && p2) {
-          targetStart = new Date(parseInt(p1) * 1000).toISOString().split('T')[0];
-          targetEnd = new Date(parseInt(p2) * 1000).toISOString().split('T')[0];
-        }
+/** A typed code like "AAPL" or "BBCA" (for BBCA.JK) that matches the top suggestion exactly. */
+function exactMatch(text, results) {
+  const t = text.trim().toUpperCase();
+  const top = results[0];
+  if (!top || /\s/.test(t)) return null;
+  if (top.alias) return top.symbol; // e.g. "bca" -> BBCA.JK
+  const sym = top.symbol.toUpperCase();
+  return sym === t || sym.split('.')[0] === t ? top.symbol : null;
+}
 
-        const quoteMatch = url.pathname.match(/quote\/([^\/\?]+)/);
-        if (quoteMatch) {
-          targetTicker = decodeURIComponent(quoteMatch[1]).trim();
-        }
-        if (url.pathname.includes('/options')) {
-          setActiveTab('options');
-        }
-      } catch (e) {
-        const quoteMatch = rawInput.match(/quote\/([^\/\?]+)/);
-        if (quoteMatch) {
-          targetTicker = decodeURIComponent(quoteMatch[1]).trim();
-        }
-      }
-    } else if (targetTicker.includes('/')) {
-      targetTicker = targetTicker.split('/')[0].trim();
-    }
-    
-    targetTicker = targetTicker.toUpperCase();
-    const cacheKeyInfo = `yummy_info_${targetTicker}`;
-    const cacheKeyData = `yummy_data_${targetTicker}`;
-    
-    try {
-      const encodedTicker = encodeURIComponent(targetTicker);
-      let infoPayload, dataPayload;
-      
-      const cachedInfo = sessionStorage.getItem(cacheKeyInfo);
-      const cachedData = sessionStorage.getItem(cacheKeyData);
-      
-      if (cachedInfo && cachedData) {
-        infoPayload = JSON.parse(cachedInfo);
-        dataPayload = { data: JSON.parse(cachedData) };
-      } else {
-        const [infoRes, dataRes] = await Promise.all([
-          fetch(`/api/info/${encodedTicker}`),
-          fetch(`/api/data?ticker=${encodedTicker}&period=max`)
-        ]);
+export default function App() {
+  const [route, setRoute] = useState(readRoute);
+  const [theme, setTheme] = useState(() => localStorage.getItem('yuhuu_theme') || 'light');
+  const [recent, setRecent] = useState(loadRecent);
 
-        if (!infoRes.ok) throw new Error(await infoRes.text());
-        if (!dataRes.ok) throw new Error(await dataRes.text());
+  // Stock page data
+  const [stock, setStock] = useState({ ticker: null, info: null, history: [], error: '', loading: false });
+  const [refreshing, setRefreshing] = useState(false);
 
-        infoPayload = await infoRes.json();
-        dataPayload = await dataRes.json();
-        
-        sessionStorage.setItem(cacheKeyInfo, JSON.stringify(infoPayload));
-        sessionStorage.setItem(cacheKeyData, JSON.stringify(dataPayload.data));
-      }
-
-      setInfo(infoPayload);
-      setData(dataPayload.data);
-      setCurrentTicker(targetTicker);
-      
-      setRecentSearches(prev => {
-        const updated = [targetTicker, ...prev.filter(t => t !== targetTicker)].slice(0, 5);
-        localStorage.setItem('yummyFinance_recentSearches', JSON.stringify(updated));
-        return updated;
-      });
-      
-      const newUrl = new URL(window.location);
-      newUrl.searchParams.set('ticker', targetTicker);
-      window.history.pushState({}, '', newUrl);
-      
-      if (dataPayload.data.length > 0) {
-        if (targetStart && targetEnd) {
-          setStartDate(targetStart);
-          setEndDate(targetEnd);
-        } else {
-          const lastItem = dataPayload.data[dataPayload.data.length - 1];
-          const firstItem = dataPayload.data[0];
-          setEndDate((lastItem.Date || lastItem.Datetime).split(' ')[0]);
-          setStartDate((firstItem.Date || firstItem.Datetime).split(' ')[0]);
-        }
-      }
-    } catch (err) {
-      console.error(err);
-      setError(err.message || 'Failed to fetch data');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  // Results page data
+  const [results, setResults] = useState({ query: null, items: [], loading: false });
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const urlTicker = params.get('ticker');
-    if (urlTicker && !currentTicker) {
-      handleSearch(urlTicker);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('yuhuu_theme', theme);
+  }, [theme]);
+
+  const navigate = useCallback((next, { replace = false } = {}) => {
+    const url = routeUrl(next);
+    if (replace) window.history.replaceState(null, '', url);
+    else window.history.pushState(null, '', url);
+    setRoute(next);
+    window.scrollTo({ top: 0 });
   }, []);
 
-  const setDateRange = (start, end) => {
-    setStartDate(start);
-    setEndDate(end);
-  };
+  useEffect(() => {
+    const onPop = () => setRoute(readRoute());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
-  const filteredData = useMemo(() => {
-    if (!startDate || !endDate || data.length === 0) return data;
-    
-    const start = startOfDay(parseISO(startDate)).getTime();
-    const end = endOfDay(parseISO(endDate)).getTime();
-    
-    return data.filter(item => {
-      const itemTime = new Date(item.Date || item.Datetime).getTime();
-      return itemTime >= start && itemTime <= end;
+  // Load the stock whenever the stock route changes.
+  const routeTicker = route.page === 'stock' ? route.ticker : null;
+  useEffect(() => {
+    if (!routeTicker) return undefined;
+    let cancelled = false;
+    // Defer so the loading state isn't set synchronously inside the effect.
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      setStock((s) => (s.ticker === routeTicker && s.info ? s : { ticker: routeTicker, info: null, history: [], error: '', loading: true }));
     });
-  }, [data, startDate, endDate]);
+    loadStock(routeTicker)
+      .then(({ info, history }) => {
+        if (cancelled) return;
+        setStock({ ticker: routeTicker, info, history, error: '', loading: false });
+        setRecent((prev) => {
+          const next = [routeTicker, ...prev.filter((t) => t !== routeTicker)].slice(0, 6);
+          localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+          return next;
+        });
+      })
+      .catch((e) => {
+        if (!cancelled) setStock({ ticker: routeTicker, info: null, history: [], error: e.message, loading: false });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [routeTicker]);
 
-  const handleDownloadRequest = (format) => {
-    if (!currentTicker) return;
-    setDownloadModal({ isOpen: true, format });
-  };
+  // Load search results whenever the results route changes.
+  const routeQuery = route.page === 'results' ? route.query : null;
+  useEffect(() => {
+    if (!routeQuery) return undefined;
+    const controller = new AbortController();
+    Promise.resolve().then(() => {
+      if (!controller.signal.aborted) setResults({ query: routeQuery, items: [], loading: true });
+    });
+    searchSymbols(routeQuery, controller.signal)
+      .then((items) => setResults({ query: routeQuery, items, loading: false }))
+      .catch(() => {
+        if (!controller.signal.aborted) setResults({ query: routeQuery, items: [], loading: false });
+      });
+    return () => controller.abort();
+  }, [routeQuery]);
 
-  const executeDownload = () => {
-    const { format } = downloadModal;
-    if (!currentTicker || !format) return;
-    const encodedTicker = encodeURIComponent(currentTicker);
-    
-    let url = `/api/download?ticker=${encodedTicker}&format=${format}&period=max`;
-    if (startDate && endDate) {
-      url += `&start=${startDate}&end=${endDate}`;
+  const openStock = useCallback((symbol, extra = {}) => navigate({ page: 'stock', ticker: symbol.toUpperCase(), ...extra }), [navigate]);
+
+  // Enter pressed without choosing a suggestion.
+  const submitSearch = useCallback(
+    async (text) => {
+      const parsed = parseSearchInput(text);
+      if (text.includes('finance.yahoo.com')) {
+        openStock(parsed.ticker, {
+          start: parsed.start,
+          end: parsed.end,
+          tab: parsed.wantsOptions ? 'options' : undefined,
+        });
+        return;
+      }
+      try {
+        const found = await searchSymbols(text.trim());
+        const exact = exactMatch(text, found);
+        if (exact) {
+          openStock(exact);
+          return;
+        }
+      } catch {
+        /* fall through to the results page */
+      }
+      navigate({ page: 'results', query: text.trim() });
+    },
+    [navigate, openStock],
+  );
+
+  const refresh = async () => {
+    if (!routeTicker) return;
+    setRefreshing(true);
+    clearCache(routeTicker);
+    try {
+      const { info, history } = await loadStock(routeTicker);
+      setStock({ ticker: routeTicker, info, history, error: '', loading: false });
+    } catch (e) {
+      setStock((s) => ({ ...s, error: e.message }));
+    } finally {
+      setRefreshing(false);
     }
-    
-    window.location.href = url;
-    setDownloadModal({ isOpen: false, format: null });
   };
+
+  const showStock = route.page === 'stock' && stock.ticker === route.ticker;
 
   return (
-    <div className="app-container">
-      <header className="app-header">
-        <h1 className="app-title">YuhuuFinance</h1>
-        <p className="app-subtitle">A dedicated Yahoo Finance data downloader and visualizer.</p>
+    <>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <button className="brand" onClick={() => navigate({ page: 'home' })} aria-label="yuhuu finance home">
+            <img className="brand-icon" src="/logo.svg" alt="" />
+            <Logo variant="oneLine" title="" />
+          </button>
+          {route.page !== 'home' ? <SearchBox onPick={openStock} onSubmit={submitSearch} /> : <div className="topbar-spacer" />}
+          <button
+            className="icon-btn"
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          >
+            {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+          </button>
+        </div>
       </header>
 
-      <SearchBar 
-        onSearch={handleSearch} 
-        onDownload={handleDownloadRequest} 
-        isLoading={isLoading} 
-        currentTicker={currentTicker} 
-      />
-
-      <RecentSearches searches={recentSearches} onSelect={handleSearch} />
-
-      {error && (
-        <div className="glass-panel" style={{ padding: '1.5rem', backgroundColor: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
-          <p style={{ color: '#f8fafc', margin: 0 }}><strong>Error:</strong> {error}</p>
-        </div>
-      )}
-
-      {info && (
-        <div className="glass-panel info-grid">
-          <div className="info-item">
-            <span className="info-label">Current Price</span>
-            <span className="info-value">
-              {info.currentPrice != null && info.currentPrice !== "N/A" ? `${info.currency} ${info.currentPrice}` : 'N/A'}
-            </span>
-          </div>
-          <div className="info-item">
-            <span className="info-label">Day High / Low</span>
-            <span className="info-value">
-              {info.regularMarketDayHigh != null ? info.regularMarketDayHigh : 'N/A'} / {info.regularMarketDayLow != null ? info.regularMarketDayLow : 'N/A'}
-            </span>
-          </div>
-          <div className="info-item">
-            <span className="info-label">Volume</span>
-            <span className="info-value">
-              {info.volume != null && info.volume !== "N/A" ? info.volume.toLocaleString() : 'N/A'}
-            </span>
-          </div>
-          <div className="info-item">
-            <span className="info-label">Sector</span>
-            <span className="info-value">{info.sector || 'N/A'}</span>
-          </div>
-        </div>
-      )}
-
-      {info && info.longBusinessSummary && (
-        <div className="glass-panel company-overview">
-          <h3>Company Overview</h3>
-          <p style={{ margin: 0, lineHeight: '1.6' }}>
-            {isOverviewExpanded || info.longBusinessSummary.length <= 300
-              ? info.longBusinessSummary 
-              : `${info.longBusinessSummary.slice(0, 300)}...`}
-            {info.longBusinessSummary.length > 300 && (
-              <span 
-                style={{ 
-                  color: 'var(--text-primary)', 
-                  cursor: 'pointer', 
-                  fontWeight: 600, 
-                  marginLeft: '0.25rem',
-                  textDecoration: 'underline',
-                  opacity: 0.9
-                }}
-                onClick={() => setIsOverviewExpanded(!isOverviewExpanded)}
-                onMouseOver={(e) => e.target.style.opacity = 1}
-                onMouseOut={(e) => e.target.style.opacity = 0.9}
-              >
-                {isOverviewExpanded ? 'Read less' : 'Read more'}
-              </span>
-            )}
-          </p>
-        </div>
-      )}
-
-      {info && (
-        <div className="tabs-container">
-          <button 
-            className={`btn ${activeTab === 'chart' ? 'btn-active' : 'btn-secondary'}`}
-            onClick={() => setActiveTab('chart')}
-            style={{ flex: 1, padding: '0.75rem', fontWeight: 600, fontSize: '1rem' }}
-          >
-            Historical Price Data
-          </button>
-          <button 
-            className={`btn ${activeTab === 'options' ? 'btn-active' : 'btn-secondary'}`}
-            onClick={() => setActiveTab('options')}
-            style={{ flex: 1, padding: '0.75rem', fontWeight: 600, fontSize: '1rem' }}
-          >
-            Options Chain Data
-          </button>
-        </div>
-      )}
-
-      {activeTab === 'chart' && data.length > 0 && (
-        <>
-          <DataFilter 
-            data={data} 
-            startDate={startDate} 
-            endDate={endDate} 
-            setDateRange={setDateRange} 
+      <main className="page">
+        {route.page === 'home' && (
+          <Home
+            onPick={openStock}
+            onSubmit={submitSearch}
+            recent={recent}
+            onClearRecent={() => {
+              setRecent([]);
+              localStorage.removeItem(RECENT_KEY);
+            }}
           />
-          <PriceChart data={filteredData} ticker={currentTicker} />
-          <DataTable data={filteredData} />
-        </>
-      )}
+        )}
 
-      {activeTab === 'options' && info && (
-        <OptionsDownloader ticker={currentTicker} optionsDates={info.options} />
-      )}
+        {route.page === 'results' && (
+          <SearchResults
+            query={route.query}
+            results={results.query === route.query ? results.items : []}
+            loading={results.query !== route.query || results.loading}
+            onPick={openStock}
+          />
+        )}
 
-      <ConfirmationModal 
-        isOpen={downloadModal.isOpen}
-        onConfirm={executeDownload}
-        onCancel={() => setDownloadModal({ isOpen: false, format: null })}
-        details={{
-          ticker: currentTicker,
-          dataType: 'Historical Prices',
-          period: (startDate && endDate) ? `${startDate} to ${endDate}` : 'Max Available',
-          format: downloadModal.format === 'excel' ? 'Excel (.xlsx)' : 'CSV'
-        }}
-      />
-    </div>
+        {route.page === 'stock' && (!showStock || stock.loading) && !stock.error && <StockSkeleton />}
+
+        {route.page === 'stock' && showStock && stock.error && !stock.info && (
+          <div className="notice notice-error" role="alert">
+            <AlertCircle size={20} aria-hidden="true" />
+            <div>
+              <strong>Couldn't load {route.ticker}</strong>
+              <p>{stock.error}</p>
+              <button className="link-btn" style={{ marginTop: 6 }} onClick={() => navigate({ page: 'results', query: route.ticker })}>
+                Search for “{route.ticker}” instead
+              </button>
+            </div>
+          </div>
+        )}
+
+        {route.page === 'stock' && showStock && stock.info && (
+          <>
+            {stock.error && (
+              <div className="notice notice-error" role="alert">
+                <AlertCircle size={20} aria-hidden="true" />
+                <span>{stock.error}</span>
+              </div>
+            )}
+            <StockView
+              key={stock.ticker}
+              info={stock.info}
+              history={stock.history}
+              theme={theme}
+              initialRange={route.start && route.end ? { start: route.start, end: route.end } : null}
+              initialTab={route.tab}
+              onRefresh={refresh}
+              refreshing={refreshing}
+            />
+          </>
+        )}
+
+        <p className="footer-note">
+          Data from Yahoo Finance, may be delayed. For information only, not investment advice.
+        </p>
+      </main>
+    </>
   );
 }
 
-export default App;
+function StockSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div className="skeleton" style={{ height: 28, width: '40%' }} />
+      <div className="skeleton" style={{ height: 52, width: '30%' }} />
+      <div className="skeleton" style={{ height: 420 }} />
+      <div className="skeleton" style={{ height: 140 }} />
+    </div>
+  );
+}

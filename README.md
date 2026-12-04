@@ -1,52 +1,82 @@
 # YuhuuFinance
 
-A high-performance, professional-grade web application to search and download historical stock market data powered by Yahoo Finance (`yfinance`). 
-This project features a modern React frontend (built with Vite) and a robust FastAPI backend. It's fully configured for deployment on **Vercel**.
+A simple, beginner-friendly stock viewer and downloader powered by Yahoo Finance data (`yfinance`).
+Look up any stock, including Indonesian (IDX) ones, see its price chart and key numbers, and download its price history or options data as Excel or CSV.
+
+Built with React (Vite) and a FastAPI backend, ready to deploy on **Vercel**.
 
 ## Features
 
-- **Professional Charting**: Visualize price history with TradingView's Lightweight Charts.
-- **Easy Data Extraction**: One-click download buttons for exporting historical data to CSV or Excel.
-- **Real-Time Info**: View current price, daily high/low, trading volume, and sector information.
-- **Premium UI/UX**: Dark mode default with glassmorphism panels and highly responsive design.
+- **Search as you type**: type a company name or code. Indonesian stocks come first, and everyday names work too: `bca`, `bri`, `mandiri`, `telkom`, `ihsg`…
+- **Paste a Yahoo Finance link**: a `finance.yahoo.com` quote, history or options URL opens the same stock, dates and tab.
+- **Price chart**: line or candles, with volume and a 50-day average. In line mode the chart is green above the period's starting price and red below it.
+  Periods: 5D, 1M, 6M, YTD, 1Y, 5Y, Max, or your own dates.
+- **Key numbers**: previous close, open, day range, 52-week range, volume, market cap, plus a market status line such as "At close: 4:00 PM EST."
+- **Downloads**: price history for any period or date range, and option chains (calls, puts or both), as Excel (`.xlsx`) or CSV.
+- **Light and dark mode**, and a layout that works from phones to wide screens.
+- Shareable URLs: `?ticker=BBCA.JK`, `?ticker=AAPL&start=2026-01-01&end=2026-06-30`, `?ticker=AAPL&tab=options`, `?q=bank`.
 
-## Local Development
+## Local development
 
 ### Prerequisites
-- Node.js (v16+)
-- Python (3.8+)
+
+- Node.js 20.19+ (Vite 8)
+- Python 3.10+
 
 ### Setup
 
-1. **Install Frontend Dependencies:**
+1. Install the frontend dependencies:
    ```bash
    npm install
    ```
-
-2. **Install Backend Dependencies:**
+2. Install the backend dependencies (a virtual environment is recommended):
    ```bash
+   python -m venv .venv
+   .venv/Scripts/activate      # Windows; on macOS/Linux: source .venv/bin/activate
    pip install -r requirements.txt
    ```
-
-3. **Run Backend (FastAPI):**
+3. Run the backend:
    ```bash
    uvicorn api.index:app --reload --port 8000
    ```
-
-4. **Run Frontend (Vite):**
+4. Run the frontend in a second terminal:
    ```bash
    npm run dev
    ```
-   *The Vite dev server will automatically proxy `/api` requests to your FastAPI backend.*
+   The Vite dev server proxies `/api` requests to the backend on port 8000.
+
+Other scripts: `npm run build` for a production build, and `npm run lint` for ESLint.
+
+## API
+
+| Endpoint | What it returns |
+| --- | --- |
+| `GET /api/search?q=` | Up to 8 matching symbols, IDX first |
+| `GET /api/info/{ticker}` | Name, price, key numbers, market status, option expiry dates |
+| `GET /api/data?ticker=&period=` or `&start=&end=` | Daily price history (end date included) |
+| `GET /api/download?ticker=&period=&format=csv\|excel` | Price history file |
+| `GET /api/options_data?ticker=&date=` | Calls and puts for one expiry date |
+| `GET /api/options_download?ticker=&date=&format=&type=both\|calls\|puts` | Option chain file |
+
+## Project layout
+
+```
+api/index.py          FastAPI backend (yfinance)
+src/App.jsx           routing, theme, loading
+src/components/       Home, SearchBox, SearchResults, StockView, PriceChart,
+                      HistoryTable, OptionsPanel, DownloadDialog, Logo
+src/lib/              API calls, number formatting, periods, logo paths
+public/               app icon (logo.svg, PNG icons)
+```
 
 ## Deploying to Vercel
 
-This repository is structured and configured to be deployed directly to Vercel with zero configuration required, thanks to `vercel.json` and the `@vercel/python` builder.
+`vercel.json` serves the React build as static files and runs `api/index.py` as a Python serverless function.
 
-1. Push your code to a GitHub repository.
-2. Go to your [Vercel Dashboard](https://vercel.com/dashboard) and click **Add New > Project**.
-3. Import your GitHub repository.
-4. Leave the default settings (Vercel will detect Vite and the Python API automatically).
-5. Click **Deploy**.
+1. Push the code to GitHub.
+2. In the [Vercel dashboard](https://vercel.com/dashboard), choose **Add New > Project** and import the repository.
+3. Keep the default settings and click **Deploy**.
 
-Vercel will host the React static files globally and deploy the FastAPI application as Serverless Functions.
+## Disclaimer
+
+Data comes from Yahoo Finance through the unofficial `yfinance` library and may be delayed. It is for information only, not investment advice.

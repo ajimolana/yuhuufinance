@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Python
+.venv/
+__pycache__/
+.playwright-mcp/
+
+# Local design references (Yahoo Finance screenshots)
+.claude/reference/

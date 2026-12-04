@@ -2,9 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Look up stock prices and charts from Yahoo Finance and download price history to Excel or CSV." />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#4c1d95" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>YuhuuFinance</title>
+    <script>
+      // Apply the saved theme before first paint to avoid a flash.
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem('yuhuu_theme') || 'light';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
