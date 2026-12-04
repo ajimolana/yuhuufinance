@@ -16,21 +16,14 @@ const POPULAR = [
   { symbol: 'BTC-USD', label: 'Bitcoin' },
 ];
 
-const STEPS = [
-  { title: 'Search', text: 'Type a company name or stock code. Suggestions appear as you type.' },
-  { title: 'Explore', text: 'See the price, how it moved, and key numbers on one page.' },
-  { title: 'Download', text: 'Save the price history to Excel or CSV for any date range.' },
-];
-
 export default function Home({ onPick, onSubmit, recent, onClearRecent, watchlist, onToggleWatch }) {
   return (
     <section className="home">
       <div>
         <Logo variant="stacked" knockout="var(--bg)" />
-        <h1>Look up any stock</h1>
+        <h1>Download any stock's history</h1>
         <p className="lead">
-          Prices, charts and history from Yahoo Finance, for Indonesian (IDX) and global markets. Download it all to
-          Excel in one click.
+          Prices for IDX and global stocks from Yahoo Finance, ready for Excel or CSV. Any date range, one click.
         </p>
       </div>
 
@@ -80,18 +73,6 @@ export default function Home({ onPick, onSubmit, recent, onClearRecent, watchlis
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="how-it-works">
-        {STEPS.map((s, i) => (
-          <div key={s.title} className="card how-step">
-            <span className="how-step-num">{i + 1}</span>
-            <div>
-              <strong>{s.title}</strong>
-              <p>{s.text}</p>
-            </div>
-          </div>
-        ))}
       </div>
     </section>
   );

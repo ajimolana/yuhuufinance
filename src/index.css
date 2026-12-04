@@ -494,45 +494,6 @@ button {
   gap: 8px;
 }
 
-.how-it-works {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  width: 100%;
-  max-width: 860px;
-  margin-top: 16px;
-  text-align: left;
-}
-
-.how-step {
-  display: flex;
-  gap: 12px;
-  padding: 16px;
-}
-
-.how-step-num {
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-weight: 700;
-  font-size: 0.85rem;
-}
-
-.how-step strong {
-  display: block;
-  margin-bottom: 2px;
-}
-
-.how-step p {
-  color: var(--text-2);
-  font-size: 0.9rem;
-}
-
 /* ---------- Search results page ---------- */
 .results-head h1 {
   font-size: 1.4rem;
@@ -1116,9 +1077,6 @@ tr.itm td {
 
 /* ---------- Responsive ---------- */
 @media (max-width: 860px) {
-  .how-it-works {
-    grid-template-columns: 1fr;
-  }
   .chart-toolbar .segmented:first-child {
     flex-wrap: nowrap;
     overflow-x: auto;

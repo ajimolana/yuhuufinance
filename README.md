@@ -48,7 +48,8 @@ Built with React (Vite) and a FastAPI backend, ready to deploy on **Vercel**.
    ```bash
    npm run dev
    ```
-   The Vite dev server proxies `/api` requests to the backend on port 8000.
+   Open the address it prints (usually http://localhost:5173).
+   The dev server proxies `/api` requests to the backend on port 8000.
 
 Other scripts: `npm run build` for a production build, and `npm run lint` for ESLint.
 
