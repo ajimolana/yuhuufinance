@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createChart, CrosshairMode, LineStyle } from 'lightweight-charts';
+import { fixMonthTicks } from '../lib/chartTicks';
 import { formatDate, formatPct } from '../lib/format';
 
 function cssVar(name) {
@@ -53,6 +54,7 @@ export default function CompareChart({ series, theme, resetToken }) {
       }
       lines.set(s.symbol, line);
     });
+    fixMonthTicks(chart);
     chartRef.current = chart;
     linesRef.current = lines;
 

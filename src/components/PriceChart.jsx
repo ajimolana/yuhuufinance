@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createChart, CrosshairMode, LineStyle } from 'lightweight-charts';
+import { fixMonthTicks } from '../lib/chartTicks';
 import { decimalsFor, formatDate, formatInteger, formatPrice } from '../lib/format';
 
 function cssVar(name) {
@@ -94,6 +95,7 @@ export default function PriceChart({ rows, mode, showVolume, showSMA, theme, cur
       crosshairMarkerVisible: false,
     });
 
+    fixMonthTicks(chart);
     chartRef.current = chart;
     seriesRef.current = { main, volume, sma };
 
