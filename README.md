@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-home.png" width="49%" alt="YuhuuFinance home page with search and today's markets">
-  <img src="docs/screenshot-stock.png" width="49%" alt="YuhuuFinance stock page for the S&amp;P 500 with a one-year price chart">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-home-dark.png"><img src="docs/screenshot-home.png" width="49%" alt="YuhuuFinance home page with search and today's markets"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-stock-dark.png"><img src="docs/screenshot-stock.png" width="49%" alt="YuhuuFinance stock page for the S&amp;P 500 with a one-year price chart"></picture>
 </p>
 
 Download price history for any stock, IDX and global, to Excel or CSV, for any date range. You can also see its chart and key numbers, keep a watchlist, and compare stocks. Data from Yahoo Finance (`yfinance`).
