@@ -1091,6 +1091,21 @@ tr.itm td {
   color: var(--text-3);
 }
 
+.footer-credit {
+  margin-top: -0.5rem;
+}
+
+.footer-credit a {
+  color: var(--text-2);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.footer-credit a:hover,
+.footer-credit a:focus-visible {
+  text-decoration: underline;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 860px) {
   .chart-toolbar .segmented:first-child {

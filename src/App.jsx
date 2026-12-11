@@ -420,6 +420,9 @@ export default function App() {
         <p className="footer-note">
           Data from Yahoo Finance, may be delayed. For information only, not investment advice.
         </p>
+        <p className="footer-note footer-credit">
+          Made by <a href="https://maulworks.vercel.app">Maulana Raji Shofil Fuadi</a>
+        </p>
       </main>
     </>
   );
