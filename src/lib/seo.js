@@ -3,7 +3,7 @@
 
 export const SITE_URL = 'https://yuhuufinance.vercel.app';
 export const SITE_NAME = 'YuhuuFinance';
-export const DEFAULT_TITLE = 'YuhuuFinance · Download stock prices to Excel';
+export const DEFAULT_TITLE = 'YuhuuFinance · Download any stock’s history to Excel or CSV';
 export const DEFAULT_DESCRIPTION =
   'Download price history for IDX and global stocks to Excel or CSV, for any date range. Prices and charts from Yahoo Finance.';
 
