@@ -134,10 +134,20 @@ button {
 }
 
 /* ---------- Layout ---------- */
+/* Short pages fill exactly the window, with the footer at the bottom, so there is nothing to scroll. */
+#root {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
 .page {
+  flex: 1 0 auto;
+  width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 24px 20px 64px;
+  padding: 24px 20px 32px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -1096,6 +1106,10 @@ tr.itm td {
   color: var(--text-3);
 }
 
+.page > .footer-note:not(.footer-credit) {
+  margin-top: auto;
+}
+
 .footer-credit {
   margin-top: -0.5rem;
 }
@@ -1122,7 +1136,7 @@ tr.itm td {
 
 @media (max-width: 640px) {
   .page {
-    padding: 16px 12px 48px;
+    padding: 16px 12px 24px;
   }
   /* Yahoo-style phone header: logo centred, search on its own row */
   .topbar-inner {
