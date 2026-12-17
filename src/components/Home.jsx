@@ -31,6 +31,23 @@ export default function Home({ onPick, onSubmit, recent, onClearRecent, watchlis
 
       <MarketOverview onPick={onPick} />
 
+      <div className="chip-group">
+        <span className="chip-group-label">Popular</span>
+        <div className="chips">
+          {POPULAR.map((p) => (
+            <button
+              key={p.symbol}
+              className="chip"
+              onClick={() => onPick(p.symbol)}
+              onPointerEnter={() => prefetchStock(p.symbol)}
+              onFocus={() => prefetchStock(p.symbol)}
+            >
+              {p.label} <small>{p.symbol}</small>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {recent.length > 0 && (
         <div className="chip-group">
           <span className="chip-group-label">
@@ -55,23 +72,6 @@ export default function Home({ onPick, onSubmit, recent, onClearRecent, watchlis
           </div>
         </div>
       )}
-
-      <div className="chip-group">
-        <span className="chip-group-label">Popular</span>
-        <div className="chips">
-          {POPULAR.map((p) => (
-            <button
-              key={p.symbol}
-              className="chip"
-              onClick={() => onPick(p.symbol)}
-              onPointerEnter={() => prefetchStock(p.symbol)}
-              onFocus={() => prefetchStock(p.symbol)}
-            >
-              {p.label} <small>{p.symbol}</small>
-            </button>
-          ))}
-        </div>
-      </div>
     </section>
   );
 }
