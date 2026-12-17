@@ -185,7 +185,7 @@ button {
 
 .brand .logo {
   display: block;
-  height: 26px;
+  height: 44px;
   width: auto;
 }
 
@@ -193,13 +193,6 @@ button {
   display: none;
   width: 30px;
   height: 30px;
-}
-
-.home .logo-stacked {
-  display: block;
-  height: 96px;
-  width: auto;
-  margin: 0 auto 20px;
 }
 
 .topbar .searchbox {
@@ -467,7 +460,7 @@ button {
   align-items: center;
   text-align: center;
   gap: 28px;
-  padding: 72px 0 24px;
+  padding: 40px 0 24px;
 }
 
 .home h1 {
@@ -1162,7 +1155,7 @@ tr.itm td {
     display: none;
   }
   .brand .logo {
-    height: 24px;
+    height: 36px;
   }
   /* Period buttons under the chart, like Yahoo's app */
   .chart-card {
@@ -1237,11 +1230,8 @@ tr.itm td {
   .stats-grid {
     padding: 4px 12px 8px;
   }
-  .home .logo-stacked {
-    height: 72px;
-  }
   .home {
-    padding-top: 40px;
+    padding-top: 24px;
   }
   .result-symbol {
     min-width: 80px;

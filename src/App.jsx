@@ -324,7 +324,7 @@ export default function App() {
           )}
           <button className="brand" onClick={() => navigate({ page: 'home' })} aria-label="yuhuu finance home">
             <img className="brand-icon" src="/logo.svg" alt="" />
-            <Logo variant="oneLine" title="" />
+            <Logo variant="stacked" title="" />
           </button>
           {route.page !== 'home' ? <SearchBox onPick={openStock} onSubmit={submitSearch} /> : <div className="topbar-spacer" />}
           <button

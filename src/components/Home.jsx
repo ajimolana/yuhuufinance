@@ -1,6 +1,5 @@
 import { Clock, X } from 'lucide-react';
 import SearchBox from './SearchBox';
-import Logo from './Logo';
 import MarketOverview from './MarketOverview';
 import WatchlistPanel from './WatchlistPanel';
 import { prefetchStock } from '../lib/api';
@@ -20,7 +19,6 @@ export default function Home({ onPick, onSubmit, recent, onClearRecent, watchlis
   return (
     <section className="home">
       <div>
-        <Logo variant="stacked" knockout="var(--bg)" />
         <h1>Download any stock's history</h1>
         <p className="lead">
           Prices for IDX and global stocks from Yahoo Finance, ready for Excel or CSV. Any date range, one click.
