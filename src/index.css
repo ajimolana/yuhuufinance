@@ -73,9 +73,9 @@ body {
   padding: 0;
 }
 
-/* Always keep room for the scrollbar, so the page doesn't shift sideways when one appears. */
+/* Always show the scrollbar (empty on short pages), so the page doesn't shift sideways when one appears. */
 html {
-  scrollbar-gutter: stable;
+  overflow-y: scroll;
 }
 
 body {
