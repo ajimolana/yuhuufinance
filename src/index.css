@@ -331,6 +331,7 @@ button {
 }
 
 .chip small {
+  font-size: inherit;
   color: var(--text-3);
   font-weight: 400;
 }

@@ -44,7 +44,9 @@ export default function Home({ onPick, onSubmit, recent, onClearRecent, watchlis
               onPointerEnter={() => prefetchStock(p.symbol)}
               onFocus={() => prefetchStock(p.symbol)}
             >
-              {p.label} <small>{p.symbol}</small>
+              <span>
+                {p.label} <small>{p.symbol}</small>
+              </span>
             </button>
           ))}
         </div>
