@@ -4,7 +4,7 @@
 
 <h1 align="center">YuhuuFinance</h1>
 
-<p align="center">Search and download historical stock market data from Yahoo Finance.</p>
+<p align="center">Download any stock's history to Excel or CSV.</p>
 
 <p align="center">
   <a href="https://yuhuufinance.vercel.app"><img src="https://img.shields.io/badge/Open_web_app-6d28d9?style=for-the-badge&logo=vercel&logoColor=white" height="36" alt="Open web app"></a>
