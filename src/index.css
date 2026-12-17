@@ -472,7 +472,8 @@ button {
 .home .lead {
   color: var(--text-2);
   font-size: 1.05rem;
-  max-width: 560px;
+  max-width: 640px;
+  text-wrap: balance;
   margin-top: 10px;
 }
 

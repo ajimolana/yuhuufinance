@@ -21,7 +21,9 @@ export default function Home({ onPick, onSubmit, recent, onClearRecent, watchlis
       <div>
         <h1>Download any stock's history</h1>
         <p className="lead">
-          Prices for IDX and global stocks from Yahoo Finance, ready for Excel or CSV. Any date range, one click.
+          Prices for IDX and global stocks from Yahoo Finance, ready for Excel or&nbsp;CSV.
+          <br />
+          Any date range, one click.
         </p>
       </div>
 
